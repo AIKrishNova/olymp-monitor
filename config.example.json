@@ -18,6 +18,28 @@
 
   "feed": "yahoo",
 
+  "_unsupported_note": "Instruments with no available public data source. Displayed as UNSUPPORTED DATA SOURCE. Do not substitute proxy symbols.",
+  "unsupported_instruments": [
+    {
+      "symbol": "TPL2023_X",
+      "display_name": "Cricket Composite Index",
+      "reason": "Olymp Trade proprietary synthetic OTC index. No public data feed available. Awaiting official API confirmation from Olymp Trade support.",
+      "enabled": false
+    },
+    {
+      "symbol": "ASIA_X",
+      "display_name": "Asia Composite Index",
+      "reason": "Olymp Trade proprietary synthetic OTC index. No public data feed available. Awaiting official API confirmation from Olymp Trade support.",
+      "enabled": false
+    },
+    {
+      "symbol": "EURUSD_OTC",
+      "display_name": "EUR/USD OTC",
+      "reason": "Olymp Trade OTC EUR/USD variant. Prices differ from regular market. No public data feed available. Use EURUSD=X watch entry for regular EUR/USD proxy data only.",
+      "enabled": false
+    }
+  ],
+
   "indicators": {
     "rsi": {
       "enabled": true,

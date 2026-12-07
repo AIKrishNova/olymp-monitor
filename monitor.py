@@ -9,6 +9,7 @@ Usage:
     python monitor.py --loop           # run forever, poll every poll_seconds
     python monitor.py --once           # single pass, then exit
     python monitor.py --simulate FILE  # replay candles from FILE, then exit
+    python monitor.py --dashboard-only # serve the local dashboard/API only
     python monitor.py --config PATH    # override config path
     python monitor.py --offline DIR    # read candles from DIR instead of network
 """
@@ -472,6 +473,48 @@ def run_simulate(fixture_path: str, cfg: dict, token: str, chat_id: str,
     logger.info("simulate: finished  -  %d alert(s) would have fired", total_sent)
 
 
+# ---------------------------------------------------------------- dashboard-only mode
+
+def run_dashboard_only(cfg: dict, logger: logging.Logger, wait=None) -> int:
+    """Serve the existing local API/dashboard only. Returns a process exit code.
+
+    No Telegram credentials are loaded, no market data is fetched, run_pass()
+    is never called and no signals are generated. The server runs until
+    Ctrl+C (KeyboardInterrupt) and is then shut down cleanly.
+
+    wait: optional blocking callable used instead of the default sleep loop
+          (tests inject one; it may raise KeyboardInterrupt).
+    """
+    if not _API_AVAILABLE:
+        logger.error("dashboard-only: api_server module unavailable")
+        return 1
+    srv = _api.from_config(cfg, logger)
+    if srv is None:
+        logger.error("dashboard-only: api_server.enabled is false in config  -  "
+                     "nothing to serve")
+        return 1
+    srv.start()
+    if getattr(srv, "_server", None) is None:
+        logger.error("dashboard-only: API server failed to start on %s:%d "
+                     "(port in use?)", srv.host, srv.port)
+        return 1
+
+    logger.info("dashboard-only: open http://%s:%d/  |  no market data, "
+                "no signals, no Telegram  |  Ctrl+C to stop", srv.host, srv.port)
+    try:
+        if wait is not None:
+            wait()
+        else:
+            while True:
+                time.sleep(1)
+    except KeyboardInterrupt:
+        logger.info("dashboard-only: Ctrl+C received, shutting down")
+    finally:
+        srv.stop()
+        logger.info("dashboard-only: API server stopped")
+    return 0
+
+
 # ---------------------------------------------------------------- main loop
 
 def main():
@@ -480,6 +523,9 @@ def main():
     group.add_argument("--loop",     action="store_true", help="poll forever")
     group.add_argument("--once",     action="store_true", help="single pass")
     group.add_argument("--simulate", metavar="FILE",      help="replay fixture file")
+    group.add_argument("--dashboard-only", action="store_true",
+                       help="serve the local dashboard/API only: no Telegram, "
+                            "no market data, no signals")
     parser.add_argument("--config",  default=DEFAULT_CONFIG)
     parser.add_argument("--offline", default=None, metavar="DIR",
                         help="read candles from DIR/yahoo-SYMBOL.json instead of network")
@@ -498,6 +544,10 @@ def main():
     logger.info("Yahoo Finance feed is a free delayed proxy. "
                 "Prices do NOT match Olymp Trade OTC prices.")
     logger.info("=" * 60)
+
+    if args.dashboard_only:
+        # Must stay before credential loading: this mode needs no Telegram.
+        sys.exit(run_dashboard_only(cfg, logger))
 
     env_file = os.path.join(_HERE, ".env")
     try:

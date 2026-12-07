@@ -707,7 +707,7 @@ class TestFailureIsolation(unittest.TestCase):
         from monitor import evaluate_signals
         import json as _json
 
-        with open(_ROOT / "config.json", encoding="utf-8") as f:
+        with open(_ROOT / "config.example.json", encoding="utf-8") as f:
             cfg = _json.load(f)
 
         candles = [

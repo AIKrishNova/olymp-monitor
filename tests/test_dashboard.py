@@ -26,7 +26,13 @@ def _html() -> str:
 
 
 def _config() -> dict:
-    with open(_ROOT / "config.json", encoding="utf-8") as fh:
+    """Tracked example configuration.
+
+    Tests use config.example.json (in Git) so they are reproducible on a fresh
+    clone. The private config.json is user-specific, gitignored and is checked
+    separately by TestPrivateConfigSafeguards only when it exists.
+    """
+    with open(_ROOT / "config.example.json", encoding="utf-8") as fh:
         return json.load(fh)
 
 
@@ -175,7 +181,7 @@ class TestDashboardHTML(unittest.TestCase):
 # ================================================================ Config validation
 
 class TestUnsupportedInstrumentsConfig(unittest.TestCase):
-    """config.json must declare unsupported instruments correctly."""
+    """config.example.json must declare unsupported instruments correctly."""
 
     @classmethod
     def setUpClass(cls):
@@ -298,7 +304,7 @@ class TestAPIServerUnsupported(unittest.TestCase):
         self.assertEqual(server.state.get_status()["unsupported_instruments"], [])
 
     def test_from_config_full_config(self):
-        """from_config with the real config.json returns all 3 unsupported."""
+        """from_config with the example config returns all 3 unsupported."""
         from api_server import from_config
         server = from_config(_config())
         self.assertIsNotNone(server)
@@ -372,6 +378,39 @@ class TestUnsupportedSignalIsolation(unittest.TestCase):
         conditions = load_conditions(_config())
         otc_conds = [c for c in conditions if c.instrument == "EURUSD_OTC"]
         self.assertEqual(otc_conds, [])
+
+
+# ================================================================ Private config (optional)
+
+_PRIVATE_CFG = _ROOT / "config.json"
+
+
+@unittest.skipUnless(_PRIVATE_CFG.is_file(),
+                     "private config.json not present (fresh clone / CI)")
+class TestPrivateConfigSafeguards(unittest.TestCase):
+    """When a local config.json exists, it must keep the same safeguards."""
+
+    @classmethod
+    def setUpClass(cls):
+        with open(_PRIVATE_CFG, encoding="utf-8") as fh:
+            cls.cfg = json.load(fh)
+        cls.unsupported = {u["symbol"] for u in cls.cfg.get("unsupported_instruments", [])}
+
+    def test_all_three_unsupported_declared(self):
+        self.assertTrue({"TPL2023_X", "ASIA_X", "EURUSD_OTC"} <= self.unsupported)
+
+    def test_unsupported_all_disabled(self):
+        for u in self.cfg.get("unsupported_instruments", []):
+            with self.subTest(symbol=u.get("symbol")):
+                self.assertFalse(u.get("enabled", False))
+
+    def test_no_unsupported_in_watch_or_conditions(self):
+        from alert_conditions import load_conditions
+        watched = {w["symbol"] if isinstance(w, dict) else w
+                   for w in self.cfg.get("watch", [])} | set(self.cfg.get("symbols", []))
+        conds = {c.instrument for c in load_conditions(self.cfg)}
+        self.assertEqual(self.unsupported & watched, set())
+        self.assertEqual(self.unsupported & conds, set())
 
 
 if __name__ == "__main__":
