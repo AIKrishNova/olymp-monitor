@@ -147,6 +147,13 @@ const TFS = ['1m','5m','15m','30m','1H','1D'];
 const TF_MIN = {'1m':1,'5m':5,'15m':15,'30m':30,'1H':60,'1D':1440};
 const TF_ENGINE = {'1m':'1m','5m':'5m','15m':'15m','30m':'30m','1H':'1h','1D':'1d'};
 
+// Fallback unsupported instruments (mirrors config.json; overridden by API when engine is online)
+const DEFAULT_UNSUPPORTED = [
+  {symbol:'TPL2023_X',display_name:'Cricket Composite Index',reason:'Olymp Trade proprietary synthetic OTC index. No public data feed available. Awaiting official API confirmation from Olymp Trade support.',enabled:false},
+  {symbol:'ASIA_X',display_name:'Asia Composite Index',reason:'Olymp Trade proprietary synthetic OTC index. No public data feed available. Awaiting official API confirmation from Olymp Trade support.',enabled:false},
+  {symbol:'EURUSD_OTC',display_name:'EUR/USD OTC',reason:'Olymp Trade OTC EUR/USD variant. Prices differ from regular market. No public data feed available. Use EURUSD=X watch entry for regular EUR/USD proxy data only.',enabled:false},
+];
+
 // ---------- Chart helpers ----------
 function hashSeed(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619);} return Math.abs(h); }
 function mulberry(seed){ return function(){ seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; } }
@@ -255,11 +262,13 @@ const NAV = [
   {id:'signals',label:'Live Signals',icon:Zap},
   {id:'markets',label:'Market Selection',icon:Search},
   {id:'charts',label:'Charts & Analysis',icon:CandlestickChart},
+  {id:'workspace',label:'Trading Workspace',icon:Monitor},
   {id:'comparison',label:'Market Comparison',icon:BarChart3},
   {id:'alerts',label:'Alert Conditions',icon:AlertTriangle},
   {id:'notifications',label:'Notifications',icon:Bell},
   {id:'history',label:'Signal History',icon:Clock},
   {id:'engine',label:'Engine Monitoring',icon:Cpu},
+  {id:'datahealth',label:'Data Health',icon:ShieldAlert},
   {id:'settings',label:'Settings',icon:SettingsIcon},
 ];
 
@@ -283,6 +292,11 @@ function App(){
   const [embedStatus,setEmbedStatus] = useState('CHECKING');
   const [embedAttempt,setEmbedAttempt] = useState(0);
   const compRef = useRef(null);
+  const wsCompRef = useRef(null);
+  const [wsEmbedStatus, setWsEmbedStatus] = useState('loading');
+  const [wsEmbedKey, setWsEmbedKey] = useState(0);
+  const [wsLeftPct, setWsLeftPct] = useState(55);
+  const [wsExpand, setWsExpand] = useState(null);
   const [ob,setOb] = useState(70); const [os,setOs] = useState(30);
   const [stochOn,setStochOn] = useState(true); const [macdOn,setMacdOn] = useState(true);
   const [combined,setCombined] = useState('AND'); const [candleClose,setCandleClose] = useState(true);
@@ -333,6 +347,7 @@ function App(){
   })) : null;
   const signals = liveSignals || demoSignals;
   const signalsAreDemo = !liveSignals;
+  const unsupportedInsts = useMemo(()=>engineStatus?.unsupported_instruments||DEFAULT_UNSUPPORTED,[engineStatus]);
   const filteredSignals = signals.filter(s=>filterDir==='All'||s.dir===filterDir);
   const filteredMarkets = MARKETS.filter(m=>(cat==='All'||m.cat===cat)&&(m.symbol.toLowerCase().includes(search.toLowerCase())||m.name.toLowerCase().includes(search.toLowerCase())));
   const changePct = ((livePrice-market.price)/market.price*100);
@@ -348,6 +363,12 @@ function App(){
     const t=setTimeout(()=>setEmbedStatus(s=>s==='CHECKING'?'UNAVAILABLE':s),8000);
     return()=>clearTimeout(t);
   },[embedStatus,embedAttempt]);
+  useEffect(()=>{ if(view==='workspace') setWsEmbedStatus('loading'); },[view]);
+  useEffect(()=>{
+    if(wsEmbedStatus!=='loading') return;
+    const t=setTimeout(()=>setWsEmbedStatus(s=>s==='loading'?'blocked':s),10000);
+    return()=>clearTimeout(t);
+  },[wsEmbedStatus,wsEmbedKey]);
 
   // Inject real signals into notifications when available
   useEffect(()=>{
@@ -484,6 +505,21 @@ function App(){
         </div>;
       })}</div>
       {filteredMarkets.length===0&&<p className="text-[13px] text-slate-400">No instruments match "{search}".</p>}
+      <div className="mt-4 pt-4 border-t border-[#1E293B]">
+        <div className="flex items-center gap-2 mb-3">{React.createElement(ShieldAlert,{size:16,className:"text-red-400"})}<h3 className="font-bold text-[14px]">Unsupported Instruments</h3><span className="text-[12px] text-slate-500 ml-1">— Official data access required</span></div>
+        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">{unsupportedInsts.map(u=>(
+          <div key={u.symbol} className="rounded-xl border border-red-500/30 bg-red-500/[0.04] p-4 select-none cursor-not-allowed">
+            <div className="flex items-start justify-between">
+              <div><div className="font-bold text-[15px] text-white/70">{u.display_name||u.symbol}</div><div className="text-[11px] text-slate-500 mono mt-0.5">{u.symbol}</div></div>
+              {React.createElement(Lock,{size:16,className:"text-red-400 shrink-0 mt-0.5"})}
+            </div>
+            <div className="mt-3"><span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-red-500/15 text-red-300 border border-red-500/30 text-[10px] font-extrabold tracking-wide">{React.createElement(ShieldAlert,{size:10})} UNSUPPORTED — OFFICIAL DATA ACCESS REQUIRED</span></div>
+            <p className="text-[11px] text-slate-400 mt-2 leading-relaxed">{u.reason}</p>
+            <div className="mt-3 text-[11px] text-slate-500 border-t border-[#1E293B] pt-2">Signal generation: <b className="text-red-400">DISABLED</b> <span className="mx-1">·</span> No proxy substitution</div>
+          </div>
+        ))}</div>
+        <p className="text-[11px] text-slate-500 mt-2">Unsupported instruments become eligible for monitoring only after documented official Olymp Trade data access is confirmed and explicitly configured.</p>
+      </div>
     </div>
   );
 
@@ -667,8 +703,250 @@ function App(){
     </div>
   );
 
-  const titles = {overview:'Overview',signals:'Live Signals',markets:'Market Selection',charts:'Charts & Analysis',comparison:'Market Comparison',alerts:'Alert Conditions',notifications:'Notifications',history:'Signal History',engine:'Engine Monitoring',settings:'Settings'};
-  const content = {overview:renderOverview(),signals:renderSignals(),markets:renderMarkets(),charts:renderCharts(),comparison:renderComparison(),alerts:renderAlerts(),notifications:renderNotifications(),history:renderHistory(),engine:renderEngine(),settings:renderSettings()}[view];
+  const renderWorkspace=()=>{
+    const startWsDrag=(e)=>{
+      e.preventDefault();
+      const container=wsCompRef.current; if(!container) return;
+      const rect=container.getBoundingClientRect();
+      const startX=e.clientX; const startPct=wsLeftPct;
+      const onMove=(ev)=>setWsLeftPct(Math.max(25,Math.min(75,startPct+((ev.clientX-startX)/rect.width)*100)));
+      const onUp=()=>{window.removeEventListener('mousemove',onMove);window.removeEventListener('mouseup',onUp);};
+      window.addEventListener('mousemove',onMove); window.addEventListener('mouseup',onUp);
+    };
+    const leftW=wsExpand==='right'?'0%':wsExpand==='left'?'100%':wsLeftPct+'%';
+    const rightW=wsExpand==='left'?'0%':wsExpand==='right'?'100%':(100-wsLeftPct)+'%';
+    const retryEmbed=()=>{setWsEmbedKey(k=>k+1);setWsEmbedStatus('loading');};
+    const _sigName=(n)=>({'rsi_oversold':'RSI Oversold','rsi_overbought':'RSI Overbought','stoch_oversold_cross':'Stoch Oversold Cross','stoch_overbought_cross':'Stoch Overbought Cross','macd_bullish_cross':'MACD Bullish Cross','macd_bearish_cross':'MACD Bearish Cross','confluence_bullish':'Confluence Bullish (all 3)','confluence_bearish':'Confluence Bearish (all 3)'}[n]||(n||'').replace(/custom_/g,'').replace(/_/g,' '));
+    const lastCandleIso=snap?.last_candle?.iso||null;
+    const lastUpdatedMs=snap?.last_updated?Date.now()-new Date(snap.last_updated).getTime():null;
+    const lastUpdatedStr=lastUpdatedMs!==null?(lastUpdatedMs>60000?Math.round(lastUpdatedMs/60000)+'m':'<1m'):null;
+    const isWsStale=lastUpdatedMs!==null&&lastUpdatedMs>300000;
+    const latestRawSig=rawSigs&&rawSigs.length>0?rawSigs[0]:null;
+    const latestSigAgeMs=latestRawSig?.candle_iso?Date.now()-new Date(latestRawSig.candle_iso).getTime():Infinity;
+    const wsCondStatus=!engineOnline
+      ?{code:'OFFLINE',label:'ENGINE OFFLINE',cls:'border-red-500/30 bg-red-500/10 text-red-300',note:'Start monitor.py to enable indicator analysis'}
+      :!hasSnap||snap?.candle_count===0
+        ?{code:'NO_DATA',label:'NO DATA',cls:'border-amber-500/30 bg-amber-500/10 text-amber-300',note:'Engine running — no candle data received yet'}
+        :isWsStale
+          ?{code:'STALE',label:'STALE DATA',cls:'border-amber-500/30 bg-amber-500/10 text-amber-300',note:'Last update >'+Math.round(lastUpdatedMs/60000)+'min ago — engine may be stalled'}
+          :latestSigAgeMs<600000
+            ?{code:'CONDITIONS_MET',label:'CONDITIONS MET',cls:'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',note:_sigName(latestRawSig.signal_name)+' — engine signal fired',sig:latestRawSig}
+            :{code:'WAITING',label:'WAITING',cls:'border-slate-600/40 bg-slate-800/40 text-slate-400',note:'Monitoring indicators — no conditions satisfied yet'};
+    return <div className="space-y-3 fade-up">
+      <div className="glass rounded-xl p-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex flex-col gap-1 text-[11px] font-bold tracking-wider text-slate-400">INSTRUMENT
+            <select value={symbol} onChange={e=>setSymbol(e.target.value)} className="bg-[#0A0E14] border border-[#1E293B] rounded-lg px-3 py-2 text-[13px] font-semibold text-white min-w-[130px]">{MARKETS.map(m=><option key={m.symbol} value={m.symbol}>{m.symbol}</option>)}</select>
+          </label>
+          <div className="flex flex-col gap-1">
+            <span className="text-[11px] font-bold tracking-wider text-slate-400">TIMEFRAME</span>
+            <div className="flex bg-[#0A0E14] border border-[#1E293B] rounded-lg p-1">{TFS.map(t=><button key={t} onClick={()=>setTf(t)} className={`px-2.5 py-1.5 rounded-md text-[12px] font-bold ${tf===t?'bg-cyan-500 text-[#0A0E14]':'text-slate-300'}`}>{t}</button>)}</div>
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-[11px] font-bold tracking-wider text-slate-400">PANELS</span>
+            <div className="flex gap-1.5">
+              <button onClick={()=>setWsExpand(wsExpand==='left'?null:'left')} className={`px-3 py-2 rounded-lg border text-[12px] font-bold ${wsExpand==='left'?'bg-cyan-500 text-[#0A0E14] border-cyan-500':'border-[#1E293B] text-slate-300 hover:border-cyan-500'}`}>Monitor only</button>
+              <button onClick={()=>{setWsExpand(null);setWsLeftPct(50);}} className={`px-3 py-2 rounded-lg border text-[12px] font-bold ${!wsExpand?'bg-cyan-500/15 text-cyan-200 border-cyan-500/40':'border-[#1E293B] text-slate-300'}`}>50 / 50</button>
+              <button onClick={()=>setWsExpand(wsExpand==='right'?null:'right')} className={`px-3 py-2 rounded-lg border text-[12px] font-bold ${wsExpand==='right'?'bg-amber-500 text-[#0A0E14] border-amber-500':'border-[#1E293B] text-slate-300 hover:border-amber-500'}`}>Platform only</button>
+            </div>
+          </div>
+          <a href="https://olymptrade.com/platform" target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-amber-500 text-[#0A0E14] font-extrabold text-[13px] hover:bg-amber-400">OPEN OLYMP TRADE {React.createElement(ArrowUpRight,{size:16})}</a>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-2 items-center">
+          <Badge tone="amber">PROXY DATA - NOT OLYMP TRADE PRICES</Badge>
+          <span className="text-[11px] text-slate-500">Left panel indicators are from Yahoo Finance. They do not reflect Olymp Trade OTC prices or execution.</span>
+        </div>
+      </div>
+      <div ref={wsCompRef} className="comparison-shell flex rounded-xl overflow-hidden border border-[#1E293B]" style={{height:'calc(100dvh - 300px)',minHeight:'520px'}}>
+        {wsExpand!=='right'&&(
+          <section className="comparison-panel min-w-0 overflow-y-auto p-3 space-y-2.5" style={{width:leftW}}>
+            {/* Header */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-bold text-[13px]">OLYMP MONITOR</span>
+              <Badge tone="amber">PROXY DATA</Badge>
+              {engineOnline&&hasSnap&&liveRsi!==null?<Badge tone="green">LIVE INDICATORS</Badge>:<Badge tone={engineOnline&&snapDataUnavailable?'amber':'red'}>{engineOnline&&snapDataUnavailable?'NO DATA':'ENGINE OFFLINE'}</Badge>}
+            </div>
+            {/* CONDITION STATUS BANNER */}
+            <div className={`rounded-lg border px-3 py-2 ${wsCondStatus.cls}`}>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[11px] font-extrabold tracking-wider">{wsCondStatus.label}</span>
+                {wsCondStatus.code==='WAITING'&&<span className="text-[11px]">— monitoring in progress</span>}
+                {wsCondStatus.code==='CONDITIONS_MET'&&<span className="text-[11px] font-semibold">{wsCondStatus.note}</span>}
+                {(wsCondStatus.code==='NO_DATA'||wsCondStatus.code==='STALE'||wsCondStatus.code==='OFFLINE')&&<span className="text-[11px] opacity-80">{wsCondStatus.note}</span>}
+              </div>
+              {wsCondStatus.code==='CONDITIONS_MET'&&wsCondStatus.sig?.candle_iso&&(
+                <div className="text-[11px] mt-1 opacity-80 leading-relaxed">Candle: {wsCondStatus.sig.candle_iso} UTC<br/>Engine processed &bull; Telegram alert attempted</div>
+              )}
+            </div>
+            {/* Instrument info + candle timestamp */}
+            <div className="rounded-xl border border-[#1E293B] bg-[#0A0E14]/60 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-[13px]">{market.name}</span>
+                <span className="text-[10px] text-slate-500">{symbol} · {engineTf}</span>
+              </div>
+              <div className="mono text-[22px] font-bold mt-1">{fmt(livePrice,market.decimals)}</div>
+              <div className={`text-[11px] font-bold mt-0.5 ${changePct>=0?'text-emerald-400':'text-red-400'}`}>{changePct>=0?'+':''}{changePct.toFixed(3)}% — demo tick</div>
+              {lastCandleIso&&<div className="mt-1.5 flex items-center gap-1.5 flex-wrap"><span className="text-[10px] text-slate-400 shrink-0">Last candle:</span><span className="text-[10px] mono text-slate-300">{lastCandleIso}</span></div>}
+              {lastUpdatedStr&&<div className="text-[10px] text-slate-500 mt-0.5">Engine updated: {lastUpdatedStr} ago{isWsStale?' — STALE':''}</div>}
+              <p className="text-[10px] text-amber-400/80 mt-1">Yahoo Finance proxy — NOT Olymp Trade OTC price</p>
+            </div>
+            {/* Indicator values */}
+            <div className="rounded-xl border border-[#1E293B] bg-[#0A0E14]/60 p-3 space-y-2">
+              <div className="text-[11px] font-bold tracking-wider text-slate-400">INDICATOR VALUES  <span className="font-normal text-slate-500">(Yahoo Finance proxy)</span></div>
+              {[['RSI (14)',liveRsi!==null?liveRsi.toFixed(1):(engineOnline?'-- NO DATA':'-- OFFLINE'),liveRsi!==null?(liveRsi>70?'Overbought':liveRsi<30?'Oversold':'Neutral'):''],['Stoch %K',liveStochK!==null?liveStochK.toFixed(1):(engineOnline?'-- NO DATA':'-- OFFLINE'),liveStochK!==null?(liveStochK>80?'Overbought':liveStochK<20?'Oversold':'Neutral'):''],['Stoch %D',liveStochD!==null?liveStochD.toFixed(1):'--',''],['MACD Hist',liveMacd!==null?((liveMacd>=0?'+':'')+liveMacd.toFixed(5)):(engineOnline?'-- NO DATA':'-- OFFLINE'),liveMacd!==null?(liveMacd>0?'Bullish':'Bearish'):'']].map(([lbl,val,hint])=><div key={lbl} className="flex justify-between gap-2 text-[12px]"><span className="text-slate-400">{lbl}</span><span className="mono font-bold text-right">{val}{hint?<span className="text-slate-500 ml-1 font-normal">– {hint}</span>:null}</span></div>)}
+            </div>
+            {/* Engine signals history */}
+            <div className="rounded-xl border border-[#1E293B] bg-[#0A0E14]/60 p-3">
+              <div className="text-[11px] font-bold tracking-wider text-slate-400 mb-2">
+                ENGINE SIGNALS
+                {signalsAreDemo&&<span className="ml-1.5 text-amber-400 font-normal">DEMO</span>}
+                {!signalsAreDemo&&<span className="ml-1.5 text-emerald-400 font-normal">LIVE</span>}
+              </div>
+              <div className="space-y-1.5">{signals.slice(0,4).map((s,i)=>(
+                <div key={i} className="flex items-center gap-2 rounded-lg border border-[#1E293B] px-2.5 py-1.5">
+                  <span className={`px-2 py-0.5 rounded text-[11px] font-extrabold shrink-0 ${s.dir==='BUY'?'bg-emerald-500/15 text-emerald-400':'bg-red-500/15 text-red-400'}`}>{s.dir}</span>
+                  <span className="text-[11px] flex-1 truncate text-slate-300">{s.signal_name?_sigName(s.signal_name):s.inst}</span>
+                  <span className="mono text-[11px] text-slate-500 shrink-0">{s.time}</span>
+                </div>
+              ))}</div>
+              {!signalsAreDemo&&rawSigs&&rawSigs.length>0
+                ?<p className="text-[10px] text-slate-500 mt-2">Last engine pass: Telegram alert attempted · Alert-only, no trades.</p>
+                :<p className="text-[10px] text-slate-500 mt-2">Demo signals — start monitor.py for live alerts. Alert-only. No trades placed.</p>}
+            </div>
+            {/* Engine status row */}
+            <div className={`rounded-lg border px-3 py-2 text-[11px] font-semibold flex items-center gap-2 ${engineOnline?'border-emerald-500/30 bg-emerald-500/10 text-emerald-300':'border-red-500/30 bg-red-500/10 text-red-300'}`}>
+              <span className={`w-2 h-2 rounded-full shrink-0 ${engineOnline?'bg-emerald-400 pulse-dot':'bg-red-400'}`}/>
+              ENGINE {engineOnline?'ONLINE':'OFFLINE'}
+              {!engineOnline&&<span className="text-slate-400 font-normal ml-1">— Start monitor.py</span>}
+              {engineOnline&&lastUpdatedStr&&<span className="text-emerald-300/70 font-normal ml-1">— {lastUpdatedStr} ago{isWsStale?' ⚠ STALE':''}</span>}
+            </div>
+          </section>
+        )}
+        {!wsExpand&&<div role="separator" onMouseDown={startWsDrag} className="divider-glow w-[10px] shrink-0 cursor-col-resize flex items-center justify-center"><span className="w-[3px] h-10 rounded-full bg-cyan-200"/></div>}
+        {wsExpand!=='left'&&(
+          <section className="comparison-panel min-w-0 flex flex-col overflow-hidden" style={{width:rightW}}>
+            <div className="p-3 border-b border-[#1E293B] shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-bold text-[13px]">OLYMP TRADE PLATFORM</span>
+                {wsEmbedStatus==='loading'&&<span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-slate-500/40 bg-slate-500/15 text-slate-300 text-[11px] font-bold">{React.createElement(RefreshCw,{size:12,className:'animate-spin'})} CHECKING EMBED...</span>}
+                {wsEmbedStatus==='available'&&<Badge tone="green">EMBEDDED</Badge>}
+                {wsEmbedStatus==='blocked'&&<Badge tone="red">EMBED BLOCKED</Badge>}
+              </div>
+              <p className="mt-1 text-[11.5px] text-slate-400">Embedding may be blocked by X-Frame-Options/CSP. This app cannot bypass browser security.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <a href="https://olymptrade.com/platform" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-500 text-[#0A0E14] font-extrabold text-[12px] hover:bg-amber-400">OPEN OLYMP TRADE {React.createElement(ArrowUpRight,{size:14})}</a>
+                <button onClick={retryEmbed} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#1E293B] text-[12px] font-bold hover:border-cyan-500">{React.createElement(RefreshCw,{size:13})} Retry</button>
+                {wsEmbedStatus==='loading'&&<><button onClick={()=>setWsEmbedStatus('available')} className="px-2.5 py-2 rounded-lg border border-emerald-500/50 text-emerald-300 text-[12px] font-bold">I see Olymp Trade</button><button onClick={()=>setWsEmbedStatus('blocked')} className="px-2.5 py-2 rounded-lg border border-red-500/50 text-red-300 text-[12px] font-bold">Blank / blocked</button></>}
+              </div>
+            </div>
+            {wsEmbedStatus==='blocked'?(
+              <div className="flex-1 overflow-y-auto p-4">
+                <div className="glass rounded-xl border border-red-500/30 bg-red-500/10 p-5">
+                  <h4 className="font-bold text-red-200 text-[15px]">Olymp Trade does not allow embedded viewing.</h4>
+                  <p className="text-[12.5px] text-red-100/80 mt-2 leading-relaxed">Olymp Trade uses X-Frame-Options or CSP frame-ancestors to block iframe embedding. This is enforced by the browser and cannot be bypassed.</p>
+                  <ul className="mt-3 space-y-1.5 text-[12.5px] text-slate-200 list-disc pl-5"><li>Olymp Trade sets security headers to prevent embedding</li><li>Your browser enforces this — no data is captured or intercepted</li><li>This app never attempts to bypass browser security</li></ul>
+                  <div className="mt-4 flex gap-3 flex-wrap"><a href="https://olymptrade.com/platform" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-5 py-3 rounded-lg bg-amber-500 text-[#0A0E14] font-extrabold text-[13px] hover:bg-amber-400">OPEN OLYMP TRADE IN NEW TAB {React.createElement(ArrowUpRight,{size:16})}</a><button onClick={retryEmbed} className="inline-flex items-center gap-1.5 px-4 py-3 rounded-lg border border-[#1E293B] text-[13px] font-bold hover:border-cyan-500">{React.createElement(RefreshCw,{size:14,className:'mr-1'})} Retry Embed</button></div>
+                  <p className="mt-3 text-[11px] text-slate-400 leading-relaxed">To use the workspace: open Olymp Trade in a new browser tab, snap it side by side with this window, and use the monitor panel on the left for your proxy indicators.</p>
+                </div>
+              </div>
+            ):(
+              <div className="flex-1 min-h-0 relative bg-black/60">
+                {wsEmbedStatus==='loading'&&<div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 z-10 gap-3 pointer-events-none">{React.createElement(RefreshCw,{size:28,className:'text-cyan-300 animate-spin'})}<span className="text-[13px] text-slate-300">Loading Olymp Trade Platform...</span><span className="text-[11px] text-slate-500">Checking if embedding is permitted</span></div>}
+                <iframe key={wsEmbedKey} src="https://olymptrade.com/platform" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" allowFullScreen title="Olymp Trade Platform" onLoad={()=>setWsEmbedStatus(s=>s==='loading'?'available':s)} className="w-full h-full block border-0"/>
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+      <p className="text-[11px] text-slate-500">ALERT-ONLY. No orders, trades, or financial transactions. No passwords, cookies, or account data accessed. Yahoo Finance proxy data in the left panel does NOT match Olymp Trade OTC prices or execution.</p>
+    </div>;
+  };
+
+  const renderDataHealth=()=>{
+    const lastUpdatedMs=snap?.last_updated?Date.now()-new Date(snap.last_updated).getTime():null;
+    const isStaleHealth=lastUpdatedMs!==null&&lastUpdatedMs>300000;
+    const freshnessStr=lastUpdatedMs!==null?(lastUpdatedMs<60000?'< 1 min':Math.round(lastUpdatedMs/60000)+'m ago'):'--';
+    const candleCount=snap?.candle_count??null;
+    const lastCandleIsoH=snap?.last_candle?.iso||null;
+    const hasEnough=candleCount!==null&&candleCount>=100;
+    const statusBanner=!engineOnline
+      ?{label:'ENGINE OFFLINE',note:'Start monitor.py to receive live proxy data.',cls:'border-red-500/30 bg-red-500/10 text-red-300'}
+      :(!hasSnap||candleCount===0)
+        ?{label:'NO DATA',note:'Engine running — no candle data received. Yahoo Finance may be unavailable or market is closed.',cls:'border-amber-500/30 bg-amber-500/10 text-amber-300'}
+        :isStaleHealth
+          ?{label:'STALE DATA',note:`Last update ${Math.round(lastUpdatedMs/60000)} minutes ago — engine may be stalled or paused.`,cls:'border-amber-500/30 bg-amber-500/10 text-amber-300'}
+          :{label:'PROXY DATA — LIVE',note:`Yahoo Finance proxy data for ${symbol} [${engineTf}]. Not Olymp Trade OTC prices.`,cls:'border-cyan-500/30 bg-cyan-500/10 text-cyan-300'};
+    const DRow=({a,b,tone,note})=><div className="flex justify-between gap-2 items-baseline text-[12px]"><span className="text-slate-400 shrink-0">{a}</span><span className={`mono font-bold text-right ${tone||'text-white'}`}>{b}{note?<span className="text-slate-500 ml-1 font-normal text-[11px]">— {note}</span>:null}</span></div>;
+    return <div className="space-y-4 fade-up">
+      <div className={`rounded-xl border px-4 py-3 ${statusBanner.cls}`}>
+        <div className="font-extrabold text-[13px] tracking-wider">{statusBanner.label}</div>
+        <p className="text-[12px] mt-0.5 opacity-80">{statusBanner.note}</p>
+      </div>
+      <div className="grid lg:grid-cols-2 gap-4">
+        <div className="glass rounded-xl p-4">
+          <h3 className="text-[12px] font-bold tracking-wider text-slate-400 flex items-center gap-2 mb-3">{React.createElement(Database,{size:13,className:"text-cyan-300"})} INSTRUMENT &amp; DATA SOURCE</h3>
+          <div className="space-y-2">
+            <DRow a="Instrument" b={market.name}/>
+            <DRow a="Symbol" b={symbol} tone="text-cyan-300"/>
+            <DRow a="Yahoo Symbol" b={market.yahooSym} tone="text-slate-300"/>
+            <DRow a="Category" b={market.cat}/>
+            <DRow a="Timeframe (UI)" b={tf}/>
+            <DRow a="Timeframe (Engine)" b={engineTf} tone="text-slate-300"/>
+            <DRow a="Data Type" b="PROXY" tone="text-amber-300" note="Yahoo Finance delayed"/>
+            <DRow a="OTC Equivalent" b="NOT AVAILABLE" tone="text-red-400" note="no official feed"/>
+          </div>
+          <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200 leading-relaxed">Prices do <b>NOT</b> match Olymp Trade OTC prices. Never use as official market data.</div>
+        </div>
+        <div className="glass rounded-xl p-4">
+          <h3 className="text-[12px] font-bold tracking-wider text-slate-400 flex items-center gap-2 mb-3">{React.createElement(Cpu,{size:13,className:"text-cyan-300"})} PYTHON ENGINE</h3>
+          <div className="space-y-2">
+            <DRow a="Status" b={engineOnline?'ONLINE':'OFFLINE'} tone={engineOnline?'text-emerald-400':'text-red-400'}/>
+            <DRow a="Version" b={engineStatus?.engine_version||'--'}/>
+            <DRow a="Started At" b={engineStatus?.started_at||'--'} tone="text-slate-300"/>
+            <DRow a="Feed" b="Yahoo Finance" tone="text-amber-300" note="free delayed proxy"/>
+            <DRow a="Instruments Watched" b={String(engineStatus?.instruments?.length||0)}/>
+            <DRow a="API Endpoint" b="/api/status" tone="text-slate-300"/>
+          </div>
+          {!engineOnline&&<div className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[11px] text-red-200">Engine offline — start: <code className="bg-black/30 px-1 rounded">python monitor.py</code></div>}
+        </div>
+        <div className="glass rounded-xl p-4">
+          <h3 className="text-[12px] font-bold tracking-wider text-slate-400 flex items-center gap-2 mb-3">{React.createElement(CandlestickChart,{size:13,className:"text-cyan-300"})} CANDLE DATA</h3>
+          <div className="space-y-2">
+            <DRow a="Candle Count" b={candleCount!==null?String(candleCount):'--'} tone={!engineOnline?'text-slate-500':hasEnough?'text-emerald-400':'text-amber-300'}/>
+            <DRow a="Sufficient (≥100)" b={!engineOnline?'-- OFFLINE':hasEnough?'YES':'NO — insufficient'} tone={!engineOnline?'text-slate-500':hasEnough?'text-emerald-400':'text-amber-300'}/>
+            <DRow a="Last Candle" b={lastCandleIsoH||'--'} tone={lastCandleIsoH?'text-slate-300':'text-slate-500'}/>
+            <DRow a="Last Close" b={snap?.last_candle?.c!=null?snap.last_candle.c.toFixed(market.decimals):'--'} tone="text-white"/>
+            <DRow a="Data Freshness" b={engineOnline?freshnessStr:'-- OFFLINE'} tone={!engineOnline?'text-slate-500':isStaleHealth?'text-amber-300':'text-emerald-400'}/>
+            <DRow a="Staleness" b={!engineOnline?'--':isStaleHealth?'STALE — >5 min':'Normal'} tone={!engineOnline?'text-slate-500':isStaleHealth?'text-amber-300':'text-emerald-400'}/>
+          </div>
+          {isStaleHealth&&<div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">Data is stale. Engine may be paused or rate-limited by Yahoo Finance.</div>}
+          {engineOnline&&candleCount===0&&<div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">No candles received. Yahoo Finance may be unavailable or market is closed.</div>}
+        </div>
+        <div className="glass rounded-xl p-4">
+          <h3 className="text-[12px] font-bold tracking-wider text-slate-400 flex items-center gap-2 mb-3">{React.createElement(Activity,{size:13,className:"text-cyan-300"})} INDICATOR STATUS</h3>
+          <div className="space-y-2">
+            {[['RSI (14)',liveRsi,liveRsi!==null?liveRsi.toFixed(1):null],['Stoch %K (14,3)',liveStochK,liveStochK!==null?liveStochK.toFixed(1):null],['Stoch %D',liveStochD,liveStochD!==null?liveStochD.toFixed(1):null],['MACD Hist (12,26,9)',liveMacd,liveMacd!==null?((liveMacd>=0?'+':'')+liveMacd.toFixed(5)):null]].map(([lbl,val,fv])=><div key={lbl} className="flex justify-between items-center gap-2 text-[12px]"><span className="text-slate-400">{lbl}</span><div className="flex items-center gap-1.5">{val!==null?<>{React.createElement(CheckCircle2,{size:12,className:"text-emerald-400"})}<span className="mono font-bold text-white">{fv}</span><span className="text-[10px] text-slate-500">proxy</span></>:<>{React.createElement(XCircle,{size:12,className:"text-slate-500"})}<span className="text-slate-500 mono text-[12px]">{engineOnline?'-- NO DATA':'-- OFFLINE'}</span></>}</div></div>)}
+            <div className="mt-1 border-t border-[#1E293B] pt-2 space-y-1.5">{['EMA','SMA','Bollinger Bands','ATR','Supertrend','Parabolic SAR'].map(ind=><div key={ind} className="flex justify-between items-center text-[12px]"><span className="text-slate-500">{ind}</span><span className="text-slate-600 mono text-[11px]">— disabled in config</span></div>)}</div>
+          </div>
+        </div>
+      </div>
+      <div className="glass rounded-xl p-4 border border-amber-500/30">
+        <h3 className="font-bold text-[13px] text-amber-300 flex items-center gap-2 mb-3">{React.createElement(AlertTriangle,{size:14})} DATA WARNINGS</h3>
+        <ul className="space-y-2 text-[12px] text-amber-100 leading-relaxed">
+          <li>⚠ <b>PROXY DATA</b> — Yahoo Finance prices do NOT match Olymp Trade OTC prices or execution.</li>
+          <li>⚠ <b>Delayed feed</b> — Yahoo Finance is a free, delayed data feed. Treat values as approximate.</li>
+          <li>⚠ <b>Market hours</b> — OTC instruments on Olymp Trade may trade outside Yahoo Finance hours.</li>
+          <li>⚠ <b>Alert-only</b> — This monitor generates alert notifications only. No trades are placed.</li>
+          {!engineOnline&&<li className="text-red-200">✖ Engine offline — no live indicator updates. Start monitor.py to restore data flow.</li>}
+          {isStaleHealth&&<li className="text-amber-200">✖ Stale data — last engine update was {Math.round(lastUpdatedMs/60000)} minutes ago.</li>}
+          {engineOnline&&candleCount===0&&<li className="text-amber-200">✖ No candle data — engine running but no candles received for this symbol.</li>}
+        </ul>
+      </div>
+    </div>;
+  };
+
+  const titles = {overview:'Overview',signals:'Live Signals',markets:'Market Selection',charts:'Charts & Analysis',workspace:'Trading Workspace',comparison:'Market Comparison',alerts:'Alert Conditions',notifications:'Notifications',history:'Signal History',engine:'Engine Monitoring',datahealth:'Data Health',settings:'Settings'};
+  const content = {overview:renderOverview(),signals:renderSignals(),markets:renderMarkets(),charts:renderCharts(),workspace:renderWorkspace(),comparison:renderComparison(),alerts:renderAlerts(),notifications:renderNotifications(),history:renderHistory(),engine:renderEngine(),datahealth:renderDataHealth(),settings:renderSettings()}[view];
 
   return (
     <div data-bg-mode={bgMode} style={{minHeight:'100dvh',background:bgMode==='dark'?'#0A0E14':'transparent',position:'relative'}} className="overflow-x-clip text-[#E6EDF3]">

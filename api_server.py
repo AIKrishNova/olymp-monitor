@@ -44,12 +44,13 @@ _DEFAULT_HOST = "127.0.0.1"
 class EngineState:
     """Thread-safe container for the latest engine data per instrument+timeframe."""
 
-    def __init__(self):
+    def __init__(self, unsupported_instruments: list | None = None):
         self._lock = threading.Lock()
         self._instruments: dict[str, dict] = {}  # key: "SYMBOL|TIMEFRAME"
         self._signals: dict[str, list] = {}       # key: "SYMBOL|TIMEFRAME"
         self._started_at = _now_iso()
         self._engine_version = "1.0.0"
+        self._unsupported: list = list(unsupported_instruments or [])
 
     def _key(self, symbol: str, timeframe: str) -> str:
         return f"{symbol}|{timeframe}"
@@ -119,6 +120,7 @@ class EngineState:
                 "current_time": _now_iso(),
                 "proxy_notice": PROXY_NOTICE,
                 "instruments": list(self._instruments.values()),
+                "unsupported_instruments": list(self._unsupported),
             }
 
     def get_instruments(self) -> list:
@@ -289,7 +291,7 @@ def from_config(cfg: dict, logger: logging.Logger | None = None
     api_cfg = cfg.get("api_server", {})
     if not api_cfg.get("enabled", False):
         return None
-    state = EngineState()
+    state = EngineState(unsupported_instruments=cfg.get("unsupported_instruments", []))
     host = api_cfg.get("bind_host", _DEFAULT_HOST)
     port = int(api_cfg.get("port", _DEFAULT_PORT))
     return EngineAPIServer(state, host=host, port=port, logger=logger)
