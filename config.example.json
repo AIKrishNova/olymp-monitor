@@ -129,5 +129,35 @@
     "_notice": "Set enabled to true after completing supabase/migrations/001_initial_schema.sql",
     "enabled": false,
     "publish_snapshots": true
+  },
+
+  "_market_snapshot_note": "Stage D3: bounded, validated snapshot built only from Python-engine data. Rejected when stale/invalid. Unsupported instruments never snapshotted. Contains no credentials.",
+  "market_snapshot": {
+    "max_candles": 20,
+    "max_chars": 3500,
+    "future_skew_seconds": 60,
+    "official_feed_confirmed": false
+  },
+
+  "_claude_ai_note": "Claude AI second-opinion service. Requires ANTHROPIC_API_KEY in .env. NOT included in Claude Pro subscription — billed separately per token at https://www.anthropic.com/pricing. Set enabled:true only after adding your key to .env.",
+  "claude_ai": {
+    "enabled": false,
+    "model": "claude-haiku-5-5",
+    "max_input_tokens": 1000,
+    "max_output_tokens": 400,
+    "request_timeout_seconds": 20,
+    "max_retries": 1,
+    "retry_delay_seconds": 5,
+    "rate_limit": {
+      "_note": "Hard request-count limits. The module also enforces a daily USD ceiling below.",
+      "max_requests_per_minute": 3,
+      "max_requests_per_day": 100,
+      "max_requests_per_month": 1000
+    },
+    "budget": {
+      "_note": "Estimated cost limits (USD). Based on approximate Haiku-class pricing; actual cost may differ.",
+      "warn_usd_per_day": 0.10,
+      "hard_stop_usd_per_day": 0.50
+    }
   }
 }
