@@ -1,0 +1,133 @@
+{
+  "_notice": "PROXY DATA ONLY. Yahoo Finance prices do NOT match Olymp Trade OTC prices.",
+
+  "_instruments_note": "Use 'watch' for multi-instrument+timeframe monitoring. Legacy 'symbols' still works (all 1m).",
+  "watch": [
+    {"symbol": "EURUSD=X",  "timeframe": "1m"},
+    {"symbol": "GBPUSD=X",  "timeframe": "5m"},
+    {"symbol": "BTC-USD",   "timeframe": "5m"},
+    {"symbol": "GC=F",      "timeframe": "1h"}
+  ],
+
+  "_symbols_legacy": "Kept for backward compatibility. Remove if using 'watch'.",
+  "symbols": [],
+
+  "poll_seconds": 60,
+  "warmup_candles": 100,
+  "max_candle_age_minutes": null,
+
+  "feed": "yahoo",
+
+  "indicators": {
+    "rsi": {
+      "enabled": true,
+      "period": 14,
+      "overbought": 70,
+      "oversold": 30
+    },
+    "stochastic": {
+      "enabled": true,
+      "k_period": 14,
+      "d_period": 3,
+      "overbought": 80,
+      "oversold": 20
+    },
+    "macd": {
+      "enabled": true,
+      "fast": 12,
+      "slow": 26,
+      "signal_period": 9
+    }
+  },
+
+  "_alerts_note": "Built-in conditions. Set individual:false to disable default RSI/Stoch/MACD alerts.",
+  "alerts": {
+    "individual": true,
+    "confluence": false
+  },
+
+  "_conditions_note": "User-configurable per-instrument conditions. Types: rsi_threshold, stoch_crossover, stoch_threshold, macd_crossover, confluence_bullish, confluence_bearish. Directions: above, below, bullish, bearish.",
+  "conditions": [
+    {
+      "name": "eurusd_rsi_oversold_1m",
+      "instrument": "EURUSD=X",
+      "timeframe": "1m",
+      "type": "rsi_threshold",
+      "direction": "below",
+      "threshold": 30,
+      "label": "BUY",
+      "enabled": true,
+      "require_candle_close": true,
+      "cooldown_seconds": 300
+    },
+    {
+      "name": "eurusd_rsi_overbought_1m",
+      "instrument": "EURUSD=X",
+      "timeframe": "1m",
+      "type": "rsi_threshold",
+      "direction": "above",
+      "threshold": 70,
+      "label": "SELL",
+      "enabled": true,
+      "require_candle_close": true,
+      "cooldown_seconds": 300
+    },
+    {
+      "name": "eurusd_macd_bull_1m",
+      "instrument": "EURUSD=X",
+      "timeframe": "1m",
+      "type": "macd_crossover",
+      "direction": "bullish",
+      "label": "BUY",
+      "enabled": true,
+      "require_candle_close": true,
+      "cooldown_seconds": 300
+    },
+    {
+      "name": "btcusd_rsi_oversold_5m",
+      "instrument": "BTC-USD",
+      "timeframe": "5m",
+      "type": "rsi_threshold",
+      "direction": "below",
+      "threshold": 30,
+      "label": "BUY",
+      "enabled": true,
+      "require_candle_close": true,
+      "cooldown_seconds": 600
+    },
+    {
+      "name": "btcusd_macd_bull_5m",
+      "instrument": "BTC-USD",
+      "timeframe": "5m",
+      "type": "macd_crossover",
+      "direction": "bullish",
+      "label": "BUY",
+      "enabled": true,
+      "require_candle_close": true,
+      "cooldown_seconds": 600
+    }
+  ],
+
+  "dedup": {
+    "cooldown_seconds": 300,
+    "rearm_on_clear": true
+  },
+
+  "_api_server_note": "Lightweight HTTP API for the web dashboard. Binds to localhost only by default.",
+  "api_server": {
+    "enabled": true,
+    "bind_host": "127.0.0.1",
+    "port": 8765
+  },
+
+  "state_dir": "olymp-monitor/state",
+  "log_file": "olymp-monitor/logs/monitor.log",
+  "log_max_kb": 512,
+  "log_backups": 3,
+
+  "supabase": {
+    "_notice": "Set enabled to true after completing supabase/migrations/001_initial_schema.sql",
+    "enabled": false,
+    "publish_snapshots": true
+  }
+}

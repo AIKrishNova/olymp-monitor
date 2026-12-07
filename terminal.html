@@ -1,0 +1,725 @@
+﻿<!DOCTYPE html>
+<html lang="en" data-bg-mode="transparent">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OLYMP MONITOR - Terminal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+:root{--bg:transparent;--panel:#0F141D;--panel2:#121A26;--border:#1E293B;--border2:#273449;--text:#E6EDF3;--muted:#8A97A8;--muted2:#64748B;--green:#22C55E;--red:#EF4444;--amber:#F59E0B;--cyan:#22D3EE;--od-bg:#0A0E14;--od-surface:rgba(15,20,29,0.7);--od-border:#1E293B;--od-text:#E6EDF3;--od-text-muted:#64748B;--od-accent:#22D3EE;--od-positive:#22C55E;--od-negative:#EF4444;--od-warning:#F59E0B}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:transparent;color:var(--text);font-family:'Inter',system-ui,-apple-system,sans-serif;min-height:100vh}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:99px}
+::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.24)}
+input[type=range]{accent-color:#22D3EE}
+.pulse-dot{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(34,197,94,.45)}50%{opacity:.7;box-shadow:0 0 0 6px rgba(34,197,94,0)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.fade-up{animation:fadeUp .25s ease both}
+.ambient-layer{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(720px 420px at 12% -4%,rgba(34,211,238,.08),transparent 62%),radial-gradient(680px 480px at 88% 8%,rgba(139,92,246,.06),transparent 62%),radial-gradient(760px 520px at 50% 108%,rgba(16,185,129,.05),transparent 64%)}
+.ambient-layer::after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);background-size:32px 32px;opacity:.9}
+[data-bg-mode="dark"] .ambient-layer{display:none}
+.glass{background:linear-gradient(180deg,rgba(15,20,29,.68),rgba(10,14,20,.55));backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);border:1px solid rgba(255,255,255,.09);box-shadow:0 12px 40px rgba(0,0,0,.28);border-radius:16px}
+.glass-topbar{background:rgba(15,20,29,.62);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);border-bottom:1px solid rgba(255,255,255,.09);box-shadow:0 12px 40px rgba(0,0,0,.28)}
+.glass-sidebar{background:rgba(10,14,20,.72);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);border-right:1px solid rgba(255,255,255,.09)}
+.chart-area{background:rgba(5,8,12,.72);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:6px}
+.comparison-shell{background:rgba(15,20,29,.62);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);border:1px solid rgba(255,255,255,.09);box-shadow:0 12px 40px rgba(0,0,0,.28);border-radius:18px}
+.comparison-panel{background:rgba(10,14,20,.55);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%)}
+.divider-glow{background:linear-gradient(180deg,rgba(34,211,238,.75),rgba(34,211,238,.28));box-shadow:0 0 18px rgba(34,211,238,.65)}
+[data-bg-mode="dark"] .glass{background:linear-gradient(180deg,rgba(15,20,29,.92),rgba(10,14,20,.88))}
+[data-bg-mode="dark"] .glass-topbar{background:rgba(15,20,29,.92)}
+[data-bg-mode="dark"] .glass-sidebar{background:rgba(10,14,20,.92)}
+[data-bg-mode="dark"] [class*="bg-[#0A0E14]"]{background-color:rgba(10,14,20,.92)}
+[data-bg-mode="dark"] [class*="bg-[#0F141D]"]{background-color:rgba(15,20,29,.92)}
+[class*="bg-[#0A0E14]"]{background-color:rgba(10,14,20,.55);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%)}
+[class*="bg-[#0F141D]"]{background-color:rgba(15,20,29,.62);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%)}
+h1,h2,h3{text-shadow:0 1px 14px rgba(0,0,0,.38)}
+.tab-active{background:#16202F;color:white;border-color:#2A3A52}
+#root{min-height:100vh;position:relative;z-index:1}
+.od-body{display:grid;grid-template-columns:232px 1fr}@media(max-width:1023px){.od-body{display:block}}[data-od-id]{outline:0}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script>window.react = window.React;</script>
+<script src="https://unpkg.com/lucide-react@0.468.0/dist/umd/lucide-react.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script type="text/plain" id="app-src">
+const React = window.React;
+const ReactDOM = window.ReactDOM;
+const { useState, useEffect, useMemo, useRef, useCallback } = React;
+
+// Lucide icons
+const { Activity, AlertTriangle, BarChart3, Bell, CandlestickChart,
+  ChevronRight, Clock, Cpu, Gauge, LayoutDashboard, Lock, Monitor,
+  Search, Smartphone, Star, TrendingDown, TrendingUp, Wifi, Zap,
+  Radio, Database, Send, ShieldAlert, ArrowUpRight, ArrowDownRight,
+  RefreshCw, Eye, CheckCircle2, XCircle } = window.LucideReact;
+const SettingsIcon = window.LucideReact.Settings;
+const TerminalIcon = window.LucideReact.Terminal;
+
+// ---------- Engine API hooks ----------
+const API_BASE = window.location.origin;
+
+function useEngineStatus() {
+  const [data, setData] = useState(null);
+  const [online, setOnline] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const fetch_ = () => {
+      fetch(API_BASE + '/api/status')
+        .then(r => r.json())
+        .then(d => { if(alive){ setData(d); setOnline(true); } })
+        .catch(() => { if(alive) setOnline(false); });
+    };
+    fetch_();
+    const id = setInterval(fetch_, 5000);
+    return () => { alive = false; clearInterval(id); };
+  }, []);
+  return { data, online };
+}
+
+function useEngineSnapshot(yahooSym, engineStatus) {
+  const [data, setData] = useState(null);
+  const watchedTf = engineStatus?.instruments?.find(i => i.symbol === yahooSym)?.timeframe ?? null;
+  useEffect(() => {
+    if (!yahooSym || !watchedTf) { setData(null); return; }
+    let alive = true;
+    const fetch_ = () => {
+      fetch(API_BASE + '/api/snapshot?symbol=' + encodeURIComponent(yahooSym) + '&timeframe=' + watchedTf)
+        .then(r => r.ok ? r.json() : null)
+        .then(d => { if(alive) setData(d); })
+        .catch(() => {});
+    };
+    setData(null);
+    fetch_();
+    const id = setInterval(fetch_, 8000);
+    return () => { alive = false; clearInterval(id); };
+  }, [yahooSym, watchedTf]);
+  return data;
+}
+
+function useEngineSignals(yahooSym, engineTf, limit) {
+  const [data, setData] = useState(null);
+  useEffect(() => {
+    if (!yahooSym || !engineTf) return;
+    let alive = true;
+    const fetch_ = () => {
+      fetch(API_BASE + '/api/signals?symbol=' + encodeURIComponent(yahooSym) + '&timeframe=' + engineTf + '&limit=' + (limit||20))
+        .then(r => r.ok ? r.json() : null)
+        .then(d => { if(alive) setData(d); })
+        .catch(() => {});
+    };
+    setData(null);
+    fetch_();
+    const id = setInterval(fetch_, 8000);
+    return () => { alive = false; clearInterval(id); };
+  }, [yahooSym, engineTf, limit]);
+  return data;
+}
+
+// ---------- Market catalog ----------
+const MARKETS = [
+  {symbol:'EUR/USD', yahooSym:'EURUSD=X', name:'Euro / US Dollar', cat:'Forex', price:1.0842, change:0.32, base:1.0842, decimals:4},
+  {symbol:'GBP/USD', yahooSym:'GBPUSD=X', name:'British Pound / US Dollar', cat:'Forex', price:1.2718, change:-0.18, base:1.2718, decimals:4},
+  {symbol:'USD/JPY', yahooSym:'JPY=X', name:'US Dollar / Japanese Yen', cat:'Forex', price:149.62, change:0.41, base:149.62, decimals:2},
+  {symbol:'EUR/JPY', yahooSym:'EURJPY=X', name:'Euro / Japanese Yen', cat:'Forex', price:162.24, change:0.12, base:162.24, decimals:2},
+  {symbol:'USD/CHF', yahooSym:'CHF=X', name:'US Dollar / Swiss Franc', cat:'Forex', price:0.8841, change:-0.09, base:0.8841, decimals:4},
+  {symbol:'AUD/USD', yahooSym:'AUDUSD=X', name:'Australian Dollar / US Dollar', cat:'Forex', price:0.6523, change:0.22, base:0.6523, decimals:4},
+  {symbol:'BTC/USD', yahooSym:'BTC-USD', name:'Bitcoin / US Dollar', cat:'Crypto', price:67420, change:2.84, base:67420, decimals:0},
+  {symbol:'ETH/USD', yahooSym:'ETH-USD', name:'Ethereum / US Dollar', cat:'Crypto', price:3421, change:1.96, base:3421, decimals:0},
+  {symbol:'XAU/USD', yahooSym:'GC=F', name:'Gold Spot', cat:'Commodities', price:2328.40, change:0.68, base:2328.4, decimals:2},
+  {symbol:'XAG/USD', yahooSym:'SI=F', name:'Silver Spot', cat:'Commodities', price:27.84, change:-0.44, base:27.84, decimals:2},
+  {symbol:'US100', yahooSym:'^NDX', name:'Nasdaq 100 Index', cat:'Indices', price:18242, change:0.91, base:18242, decimals:0},
+  {symbol:'US30', yahooSym:'^DJI', name:'Dow Jones 30', cat:'Indices', price:38912, change:-0.21, base:38912, decimals:0},
+  {symbol:'EUR/GBP', yahooSym:'EURGBP=X', name:'Euro / British Pound', cat:'Other', price:0.8521, change:0.05, base:0.8521, decimals:4},
+  {symbol:'USD/CAD', yahooSym:'CAD=X', name:'US Dollar / Canadian Dollar', cat:'Other', price:1.3612, change:-0.14, base:1.3612, decimals:4},
+];
+const TFS = ['1m','5m','15m','30m','1H','1D'];
+const TF_MIN = {'1m':1,'5m':5,'15m':15,'30m':30,'1H':60,'1D':1440};
+const TF_ENGINE = {'1m':'1m','5m':'5m','15m':'15m','30m':'30m','1H':'1h','1D':'1d'};
+
+// ---------- Chart helpers ----------
+function hashSeed(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619);} return Math.abs(h); }
+function mulberry(seed){ return function(){ seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; } }
+function genCandles(symbol, tf, count=72) {
+  const rnd = mulberry(hashSeed(symbol+tf));
+  const base = MARKETS.find(m=>m.symbol===symbol)?.base ?? 1.08;
+  const volScale = tf==='1D'?0.006:tf==='1H'?0.0025:tf==='15m'?0.0014:tf==='5m'?0.0009:0.0005;
+  let price = base*(1+(rnd()-0.5)*0.002);
+  const now = Date.now(); const step = TF_MIN[tf]*60000;
+  const out=[]; const drift = (rnd()-0.48)*0.0004;
+  for(let i=0;i<count;i++){
+    const o=price; const ch=(rnd()-0.5)*2*volScale*base+drift*base;
+    const c=o+ch; const h=Math.max(o,c)+rnd()*volScale*base*0.6; const l=Math.min(o,c)-rnd()*volScale*base*0.6;
+    out.push({t:now-(count-1-i)*step,o,h,l,c,vol:40+rnd()*120}); price=c;
+  }
+  return out;
+}
+function fmt(n,d){ return n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}); }
+function fmtTime(t,tf){ const d=new Date(t); if(tf==='1D') return d.toLocaleDateString('en-US',{month:'short',day:'numeric'}); return d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false}); }
+
+// ---------- CandleChart ----------
+function CandleChart({symbol,tf,compact,onHover,zoom,setZoom}){
+  const ref = useRef(null);
+  const wrapRef = useRef(null);
+  const [hoverIdx,setHoverIdx] = useState(null);
+  const [w,setW] = useState(900);
+  const candles = useMemo(()=>genCandles(symbol,tf,72),[symbol,tf]);
+  const visible = Math.max(24,Math.min(72,Math.round(72/zoom)));
+  const shown = candles.slice(-visible);
+  const markers = useMemo(()=>{ const m={}; if(shown.length>10){m[6]='BUY';m[18]='SELL';m[31]='BUY';m[shown.length-9]='SELL';m[shown.length-4]='BUY';} return m; },[shown.length]);
+  useEffect(()=>{ const el=wrapRef.current; if(!el) return; const ro=new ResizeObserver(()=>setW(el.clientWidth)); ro.observe(el); setW(el.clientWidth); return()=>ro.disconnect(); },[]);
+  useEffect(()=>{
+    const cv=ref.current; if(!cv) return; const dpr=window.devicePixelRatio||1; const H=compact?240:380;
+    cv.width=w*dpr; cv.height=H*dpr; cv.style.height=H+'px'; const ctx=cv.getContext('2d'); if(!ctx) return;
+    ctx.scale(dpr,dpr); ctx.clearRect(0,0,w,H);
+    const padL=58,padR=12,padT=14,padB=28; const cw=w-padL-padR; const ch=H-padT-padB;
+    let hi=-Infinity,lo=Infinity; shown.forEach(c=>{hi=Math.max(hi,c.h);lo=Math.min(lo,c.l);}); const pad=(hi-lo)*0.08; hi+=pad; lo-=pad;
+    const y=(v)=>padT+(hi-v)/(hi-lo)*ch; const x=(i)=>padL+(i+0.5)*(cw/shown.length);
+    ctx.strokeStyle='#16202F'; ctx.lineWidth=1; ctx.font='10px JetBrains Mono'; ctx.fillStyle='#64748B';
+    for(let g=0;g<5;g++){ const yy=padT+(g/4)*ch; ctx.beginPath(); ctx.moveTo(padL,yy); ctx.lineTo(w-padR,yy); ctx.stroke(); const val=hi-(hi-lo)*(g/4); ctx.fillText(val.toFixed(symbol.includes('JPY')||symbol==='XAU/USD'?2:4),6,yy+3); }
+    const last=shown[shown.length-1]; const isUp=last.c>=last.o; ctx.setLineDash([4,4]); ctx.strokeStyle=isUp?'#22C55E':'#EF4444'; ctx.beginPath(); ctx.moveTo(padL,y(last.c)); ctx.lineTo(w-padR,y(last.c)); ctx.stroke(); ctx.setLineDash([]);
+    shown.forEach((c,i)=>{
+      const cx=x(i); const bw=Math.max(3,(cw/shown.length)*0.62); const up=c.c>=c.o; ctx.strokeStyle=up?'#22C55E':'#EF4444'; ctx.fillStyle=up?'#22C55E':'#EF4444';
+      ctx.beginPath(); ctx.moveTo(cx,y(c.h)); ctx.lineTo(cx,y(c.l)); ctx.stroke();
+      ctx.fillRect(cx-bw/2,y(Math.max(c.o,c.c)),bw,Math.max(1.5,Math.abs(y(c.o)-y(c.c))));
+      if(markers[i]){ const isBuy=markers[i]==='BUY'; ctx.fillStyle=isBuy?'#22C55E':'#EF4444'; const yy=isBuy?y(c.l)+14:y(c.h)-14; ctx.beginPath(); if(isBuy){ctx.moveTo(cx,yy+7);ctx.lineTo(cx-6,yy-4);ctx.lineTo(cx+6,yy-4);}else{ctx.moveTo(cx,yy-7);ctx.lineTo(cx-6,yy+4);ctx.lineTo(cx+6,yy+4);} ctx.closePath(); ctx.fill(); ctx.fillStyle='#fff'; ctx.font='700 7px Inter'; ctx.fillText(isBuy?'B':'S',cx-2.5,isBuy?yy+1:yy+1); }
+    });
+    ctx.fillStyle='#64748B'; ctx.font='10px JetBrains Mono'; const step=Math.ceil(shown.length/6); shown.forEach((c,i)=>{ if(i%step===0) ctx.fillText(fmtTime(c.t,tf),x(i)-18,H-8); });
+    if(hoverIdx!==null&&hoverIdx>=0&&hoverIdx<shown.length){ const cx=x(hoverIdx); ctx.strokeStyle='rgba(34,211,238,.6)'; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(cx,padT); ctx.lineTo(cx,H-padB); ctx.stroke(); ctx.beginPath(); ctx.moveTo(padL,y(shown[hoverIdx].c)); ctx.lineTo(w-padR,y(shown[hoverIdx].c)); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle='#0F141D'; ctx.strokeStyle='#22D3EE'; ctx.fillRect(cx-34,2,68,16); ctx.strokeRect(cx-34,2,68,16); ctx.fillStyle='#E6EDF3'; ctx.font='600 10px JetBrains Mono'; ctx.fillText(fmtTime(shown[hoverIdx].t,tf),cx-22,13); }
+  },[w,shown,hoverIdx,compact,symbol,tf,markers,zoom]);
+  const handleMove=(e)=>{ const rect=ref.current?.getBoundingClientRect(); if(!rect) return; const padL=58,padR=12; const cw=rect.width-padL-padR; const idx=Math.floor((e.clientX-rect.left-padL)/(cw/shown.length)); setHoverIdx(Math.max(0,Math.min(shown.length-1,idx))); onHover?.(shown[Math.max(0,Math.min(shown.length-1,idx))],idx); };
+  return <div ref={wrapRef} className="chart-area relative w-full overflow-x-clip">
+    <div className="absolute top-2 right-2 z-10 flex gap-1">
+      <button onClick={()=>setZoom(Math.min(2.4,zoom+0.3))} className="w-7 h-7 rounded-md bg-[#0A0E14]/90 border border-[#1E293B] text-white text-base leading-none hover:border-cyan-400">+</button>
+      <button onClick={()=>setZoom(Math.max(0.6,zoom-0.3))} className="w-7 h-7 rounded-md bg-[#0A0E14]/90 border border-[#1E293B] text-white text-base leading-none hover:border-cyan-400">-</button>
+      <button onClick={()=>{setHoverIdx(null);onHover?.(null,-1);}} className="px-2 h-7 rounded-md bg-[#0A0E14]/90 border border-[#1E293B] text-[11px] text-slate-300">Reset</button>
+    </div>
+    <canvas ref={ref} className="w-full block cursor-crosshair" onMouseMove={handleMove} onMouseLeave={()=>{setHoverIdx(null);onHover?.(null,-1);}}/>
+    <div className="flex justify-between px-2 pt-1 text-[10px] mono text-slate-500"><span>Hover for crosshair  •  SAMPLE CHART - indicators below show real engine values</span><span>{visible} candles  •  {tf}  •  {symbol}</span></div>
+  </div>;
+}
+
+// ---------- IndicatorPanel ----------
+function IndicatorPanel({title,color,type,liveValue,liveLabel,isLive,offlineText}){
+  const pts = useMemo(()=>{
+    if(type==='rsi'){ let v=52; const a=[]; for(let i=0;i<48;i++){ v=Math.max(18,Math.min(82,v+(Math.random()-0.48)*9)); a.push(v);} return a; }
+    if(type==='stoch'){ let a=52,b=48; const k=[],d=[]; for(let i=0;i<48;i++){ a=Math.max(12,Math.min(88,a+(Math.random()-0.5)*10)); b=b+(a-b)*0.3; k.push(a); d.push(b);} return {k,d}; }
+    return Array.from({length:48},(_,i)=>Math.sin(i/6)*14+(Math.random()-0.5)*6);
+  },[type]);
+  const w=520,h=type==='macd'?86:92;
+  const path=(arr,min,max,col)=>{ const p=arr.map((v,i)=>`${(i/(arr.length-1))*w},${6+(1-(v-min)/(max-min))*(h-18)}`).join(' '); return <polyline points={p} fill="none" stroke={col} strokeWidth="1.6"/>; };
+  const displayValue = isLive && liveValue !== null ? (typeof liveValue === 'number' ? liveValue.toFixed(type==='macd'?6:1) : String(liveValue)) : (offlineText || '-- OFFLINE');
+  const displayColor = isLive ? color : '#64748B';
+  return <div className="glass rounded-xl p-3">
+    <div className="flex items-center justify-between mb-1">
+      <span className="text-[11px] font-bold tracking-wider text-slate-300">{title}</span>
+      <div className="flex items-center gap-2">
+        <span className="mono text-[12px] font-bold" style={{color:displayColor}}>{displayValue}</span>
+        <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${isLive?'bg-emerald-500/15 text-emerald-400':'bg-slate-500/15 text-slate-400'}`}>{isLive?'LIVE':'DEMO'}</span>
+      </div>
+    </div>
+    <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-[72px] md:h-[86px]" preserveAspectRatio="none">
+      <line x1="0" y1={type==='rsi'?6+(1-(70-0)/100)*(h-18):20} x2={w} y2={type==='rsi'?6+(1-(70-0)/100)*(h-18):20} stroke="#F59E0B" strokeDasharray="4 4" strokeWidth="1"/>
+      {type==='rsi'&&<line x1="0" y1={6+(1-0.3)*(h-18)} x2={w} y2={6+(1-0.3)*(h-18)} stroke="#22C55E" strokeDasharray="4 4" strokeWidth="1"/>}
+      {type==='macd'&&<line x1="0" y1={h/2} x2={w} y2={h/2} stroke="#334155"/>}
+      {type==='rsi'&&path(pts,0,100,'#22D3EE')}
+      {type==='stoch'&&<>{path(pts.k,0,100,'#22D3EE')}{path(pts.d,0,100,'#F59E0B')}</>}
+      {type==='macd'&&<>{pts.map((v,i)=><rect key={i} x={(i/48)*w} y={v>=0?h/2-Math.abs(v)*1.4:h/2} width={w/48-1} height={Math.max(2,Math.abs(v)*1.4)} fill={v>=0?'#22C55E':'#EF4444'} opacity={0.85}/>)}{path(pts.map(v=>v*0.7+4),-30,30,'#F59E0B')}</>}
+    </svg>
+    <div className="flex justify-between text-[10px] mono text-slate-500">
+      <span>{type==='rsi'?'0 - 30 - 70 - 100':type==='stoch'?'%K cyan  |  %D amber':'Histogram  |  Signal amber'}</span>
+      <span>{isLive?liveLabel||'PROXY DATA':'SPARKLINE - DEMO'}</span>
+    </div>
+  </div>;
+}
+
+// ---------- Badge ----------
+function Badge({children,tone}){
+  const map={green:'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',red:'bg-red-500/10 text-red-400 border-red-500/30',amber:'bg-amber-500/10 text-amber-400 border-amber-500/30',cyan:'bg-cyan-500/10 text-cyan-300 border-cyan-500/30',slate:'bg-slate-500/10 text-slate-300 border-slate-500/30'};
+  return <span className={`inline-flex items-center gap-1 px-2 py-[3px] rounded-full border text-[10px] font-bold tracking-wide ${map[tone]}`}>{children}</span>;
+}
+
+// ---------- Main App ----------
+const NAV = [
+  {id:'overview',label:'Overview',icon:LayoutDashboard},
+  {id:'signals',label:'Live Signals',icon:Zap},
+  {id:'markets',label:'Market Selection',icon:Search},
+  {id:'charts',label:'Charts & Analysis',icon:CandlestickChart},
+  {id:'comparison',label:'Market Comparison',icon:BarChart3},
+  {id:'alerts',label:'Alert Conditions',icon:AlertTriangle},
+  {id:'notifications',label:'Notifications',icon:Bell},
+  {id:'history',label:'Signal History',icon:Clock},
+  {id:'engine',label:'Engine Monitoring',icon:Cpu},
+  {id:'settings',label:'Settings',icon:SettingsIcon},
+];
+
+function App(){
+  const [view,setView] = useState('overview');
+  const [bgMode,setBgMode] = useState('transparent');
+  const [symbol,setSymbol] = useState('EUR/USD');
+  const [tf,setTf] = useState('5m');
+  const [zoom,setZoom] = useState(1);
+  const [hoverCandle,setHoverCandle] = useState(null);
+  const [search,setSearch] = useState('');
+  const [cat,setCat] = useState('All');
+  const [favs,setFavs] = useState(['EUR/USD','BTC/USD','XAU/USD']);
+  const [filterDir,setFilterDir] = useState('All');
+  const [toast,setToast] = useState(null);
+  const [tick,setTick] = useState(0);
+  const [now,setNow] = useState(new Date());
+  const [comparison,setComparison] = useState('UNVERIFIED');
+  const [compareNote,setCompareNote] = useState('Not yet compared.');
+  const [leftPct,setLeftPct] = useState(50);
+  const [embedStatus,setEmbedStatus] = useState('CHECKING');
+  const [embedAttempt,setEmbedAttempt] = useState(0);
+  const compRef = useRef(null);
+  const [ob,setOb] = useState(70); const [os,setOs] = useState(30);
+  const [stochOn,setStochOn] = useState(true); const [macdOn,setMacdOn] = useState(true);
+  const [combined,setCombined] = useState('AND'); const [candleClose,setCandleClose] = useState(true);
+  const [cooldown,setCooldown] = useState(15);
+  const [notifPush,setNotifPush] = useState(true); const [notifTelegram,setNotifTelegram] = useState(true);
+  const [notifs,setNotifs] = useState([
+    {id:1,dir:'BUY',inst:'EUR/USD',price:1.0842,cond:'RSI crossover + MACD bullish',rsi:62.4,stoch:58.1,macd:'+0.0012',time:'--:--:--',tf:'5m',read:false,conf:84,isDemo:true},
+    {id:2,dir:'SELL',inst:'BTC/USD',price:67420,cond:'Stochastic overbought',rsi:71.2,stoch:82.4,macd:'-0.42',time:'--:--:--',tf:'15m',read:false,conf:76,isDemo:true},
+  ]);
+
+  // Engine API data
+  const market = MARKETS.find(m=>m.symbol===symbol)||MARKETS[0];
+  const engineTf = TF_ENGINE[tf]||'1m';
+  const { data: engineStatus, online: engineOnline } = useEngineStatus();
+  const snap = useEngineSnapshot(market.yahooSym, engineStatus);
+  const rawSigs = useEngineSignals(market.yahooSym, engineTf, 20);
+  const hasSnap = snap && snap.rsi !== undefined;
+  const liveRsi = hasSnap ? snap.rsi : null;
+  const liveStochK = hasSnap ? snap.stoch_k : null;
+  const liveStochD = hasSnap ? snap.stoch_d : null;
+  const liveMacd = hasSnap ? snap.macd_hist : null;
+  const liveMacdLine = hasSnap ? snap.macd_line : null;
+  const snapDataUnavailable = engineOnline && hasSnap && snap?.candle_count === 0;
+  const noDataLabel = snapDataUnavailable ? 'No 1m data (Yahoo Finance)' : 'Engine offline';
+
+  // Candles and price
+  const candles = useMemo(()=>genCandles(symbol,tf,72),[symbol,tf]);
+  const lastCandle = hoverCandle||candles[candles.length-1];
+  const livePrice = useMemo(()=>market.price+Math.sin(tick/3)*market.price*0.0004+(tick%7-3)*market.price*0.00012,[tick,market]);
+
+  // Signals: use real engine signals when available
+  const demoSignals = [
+    {time:'--:--',inst:'EUR/USD',dir:'BUY',price:1.0842,rsi:62.4,stoch:58.1,macd:'+0.0012',conf:84,status:'Demo'},
+    {time:'--:--',inst:'BTC/USD',dir:'SELL',price:67420,rsi:71.2,stoch:82.4,macd:'-0.42',conf:76,status:'Demo'},
+    {time:'--:--',inst:'XAU/USD',dir:'BUY',price:2328.40,rsi:28.9,stoch:22.3,macd:'+0.08',conf:71,status:'Demo'},
+  ];
+  const liveSignals = rawSigs && rawSigs.length > 0 ? rawSigs.map(s=>({
+    time: s.candle_iso ? new Date(s.candle_iso).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false}) : '--:--',
+    inst: symbol,
+    dir: s.signal_name.includes('bullish')||s.signal_name.includes('oversold') ? 'BUY' : 'SELL',
+    price: snap?.last_candle?.c||market.price,
+    rsi: s.rsi||0,
+    stoch: s.stoch_k||0,
+    macd: s.macd_hist !== null ? (s.macd_hist>=0?'+':'')+s.macd_hist.toFixed(6) : '0',
+    conf: 70+Math.floor(Math.abs(s.rsi||50)*0.3),
+    status: 'Live',
+    signal_name: s.signal_name,
+  })) : null;
+  const signals = liveSignals || demoSignals;
+  const signalsAreDemo = !liveSignals;
+  const filteredSignals = signals.filter(s=>filterDir==='All'||s.dir===filterDir);
+  const filteredMarkets = MARKETS.filter(m=>(cat==='All'||m.cat===cat)&&(m.symbol.toLowerCase().includes(search.toLowerCase())||m.name.toLowerCase().includes(search.toLowerCase())));
+  const changePct = ((livePrice-market.price)/market.price*100);
+  const unread = notifs.filter(n=>!n.read).length;
+
+  useEffect(()=>{ const id=setInterval(()=>setTick(t=>t+1),2000); return()=>clearInterval(id); },[]);
+  useEffect(()=>{ const id=setInterval(()=>setNow(new Date()),1000); return()=>clearInterval(id); },[]);
+  useEffect(()=>{ if(!toast) return; const id=setTimeout(()=>setToast(null),3600); return()=>clearTimeout(id); },[toast]);
+  useEffect(()=>{ document.documentElement.setAttribute('data-bg-mode',bgMode); },[bgMode]);
+  useEffect(()=>{ if(view==='comparison') setEmbedStatus('CHECKING'); },[view]);
+  useEffect(()=>{
+    if(embedStatus!=='CHECKING') return;
+    const t=setTimeout(()=>setEmbedStatus(s=>s==='CHECKING'?'UNAVAILABLE':s),8000);
+    return()=>clearTimeout(t);
+  },[embedStatus,embedAttempt]);
+
+  // Inject real signals into notifications when available
+  useEffect(()=>{
+    if(!liveSignals||liveSignals.length===0) return;
+    const newNotifs = liveSignals.slice(0,5).map((s,i)=>({
+      id:Date.now()+i, dir:s.dir, inst:symbol, price:s.price,
+      cond:s.signal_name?.replace(/_/g,' ')||s.dir+' signal',
+      rsi:s.rsi,stoch:s.stoch,macd:s.macd,time:s.time,tf:engineTf,read:false,conf:s.conf,isDemo:false
+    }));
+    setNotifs(prev=>{
+      const demoOnly = prev.filter(n=>n.isDemo);
+      return [...newNotifs, ...demoOnly].slice(0,20);
+    });
+  },[rawSigs]);
+
+  const pickMarket=(s)=>{ setSymbol(s); setView('charts'); setToast(s+' selected - chart and indicators updated.'); };
+  const toggleFav=(s)=>setFavs(f=>f.includes(s)?f.filter(x=>x!==s):[...f,s]);
+  const testNotification=()=>{
+    if('Notification' in window){
+      if(Notification.permission==='granted'){ new Notification('OLYMP MONITOR - Test Alert',{body:symbol+' '+tf+' | Demo alert - no trade placed.'}); setToast('Test notification sent.'); }
+      else if(Notification.permission!=='denied'){ Notification.requestPermission().then(p=>{if(p==='granted'){new Notification('OLYMP MONITOR - Test Alert',{body:'Notifications enabled.'});setToast('Notifications enabled.');}else setToast('Notifications blocked.');});}
+      else setToast('Notifications blocked. Check browser settings.');
+    } else setToast('Notifications not supported.');
+  };
+  const startDividerDrag=(e)=>{
+    e.preventDefault(); const container=compRef.current; if(!container) return;
+    const rect=container.getBoundingClientRect(); const startX=e.clientX; const startPct=leftPct;
+    const onMove=(ev)=>setLeftPct(Math.max(30,Math.min(70,startPct+((ev.clientX-startX)/rect.width)*100)));
+    const onUp=()=>{window.removeEventListener('mousemove',onMove);window.removeEventListener('mouseup',onUp);};
+    window.addEventListener('mousemove',onMove); window.addEventListener('mouseup',onUp);
+  };
+
+  const dataLabel = engineOnline&&hasSnap ? 'PROXY DATA (Yahoo Finance)' : 'ENGINE OFFLINE - DEMO MODE';
+  const embedPill = embedStatus==='CHECKING'?{label:'CHECKING EMBED...',cls:'bg-slate-500/15 text-slate-300 border-slate-500/40'}
+    :embedStatus==='EMBEDDED'?{label:'EMBEDDED',cls:'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'}
+    :embedStatus==='VERIFIED'?{label:'VERIFIED BY USER',cls:'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'}
+    :embedStatus==='EXTERNAL'?{label:'EXTERNAL TAB',cls:'bg-amber-500/15 text-amber-300 border-amber-500/40'}
+    :{label:'UNAVAILABLE - EMBED BLOCKED',cls:'bg-red-500/15 text-red-300 border-red-500/40'};
+
+  // ---- SCREENS ----
+  const renderOverview=()=>(
+    <div className="space-y-4 fade-up">
+      {!engineOnline&&<div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-[12px] text-amber-200"><b>ENGINE OFFLINE</b> - Start the Python engine to see live indicator values. Showing demo data. See Engine Monitoring for setup instructions.</div>}
+      <div data-od-id="kpi-row" className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-5 gap-2">
+        {[
+          {label:'ENGINE',value:engineOnline?'ONLINE':'OFFLINE',sub:engineOnline?'Heartbeat '+now.toLocaleTimeString('en-GB'):'Start olymp-monitor/monitor.py',icon:<span className={`w-2.5 h-2.5 rounded-full pulse-dot ${engineOnline?'bg-emerald-400':'bg-red-400'}`}/>,tone:engineOnline?'text-emerald-400':'text-red-400'},
+          {label:'INSTRUMENT',value:symbol,sub:market.name,icon:React.createElement(Activity,{size:16,className:"text-cyan-300"}),tone:'text-white'},
+          {label:'TIMEFRAME',value:tf,sub:'Candle-close confirm ON',icon:React.createElement(Clock,{size:16,className:"text-cyan-300"}),tone:'text-white'},
+          {label:'RSI (14)',value:liveRsi!==null?liveRsi.toFixed(1):'N/A',sub:liveRsi!==null?(liveRsi>70?'OVERBOUGHT':liveRsi<30?'OVERSOLD':'NEUTRAL'):noDataLabel,icon:React.createElement(Gauge,{size:16,className:"text-cyan-300"}),tone:liveRsi!==null?(liveRsi>70?'text-red-400':liveRsi<30?'text-emerald-400':'text-white'):'text-slate-500'},
+          {label:'STOCH %K',value:liveStochK!==null?liveStochK.toFixed(1):'N/A',sub:liveStochK!==null?(liveStochK>80?'OVERBOUGHT':liveStochK<20?'OVERSOLD':'NEUTRAL'):noDataLabel,icon:React.createElement(Activity,{size:16,className:"text-cyan-300"}),tone:'text-white'},
+          {label:'MACD HIST',value:liveMacd!==null?((liveMacd>=0?'+':'')+liveMacd.toFixed(5)):'N/A',sub:liveMacd!==null?(liveMacd>0?'Bullish':'Bearish'):noDataLabel,icon:React.createElement(BarChart3,{size:16,className:"text-amber-400"}),tone:liveMacd!==null?(liveMacd>0?'text-emerald-400':'text-red-400'):'text-slate-500'},
+          {label:'BUY SIGNALS',value:String(signals.filter(s=>s.dir==='BUY').length),sub:signalsAreDemo?'Demo count':'Live count',icon:React.createElement(TrendingUp,{size:16,className:"text-emerald-400"}),tone:'text-emerald-400'},
+          {label:'SELL SIGNALS',value:String(signals.filter(s=>s.dir==='SELL').length),sub:signalsAreDemo?'Demo count':'Live count',icon:React.createElement(TrendingDown,{size:16,className:"text-red-400"}),tone:'text-red-400'},
+          {label:'MARKET DATA',value:engineOnline?'PROXY FEED':'OFFLINE',sub:'Yahoo Finance delayed',icon:React.createElement(Radio,{size:16,className:"text-cyan-300"}),tone:engineOnline?'text-cyan-300':'text-slate-500'},
+          {label:'LIVE PRICE',value:fmt(livePrice,market.decimals),sub:(changePct>=0?'+':'')+changePct.toFixed(2)+'% (demo tick)',icon:React.createElement(Zap,{size:16,className:"text-amber-400"}),tone:'text-white'},
+        ].map((k,i)=>(
+          <div key={i} className="glass rounded-xl p-3 min-w-0">
+            <div className="flex items-center justify-between"><span className="text-[10px] font-bold tracking-[0.12em] text-slate-400">{k.label}</span>{k.icon}</div>
+            <div className={`mt-2 text-[20px] md:text-[22px] font-extrabold tracking-tight leading-none [overflow-wrap:anywhere] ${k.tone}`}>{k.value}</div>
+            <div className="mt-1.5 text-[11px] text-slate-400 truncate">{k.sub}</div>
+          </div>
+        ))}
+      </div>
+      <div data-od-id="secondary-row" className="grid lg:grid-cols-3 gap-3">
+        <div className="lg:col-span-2 glass rounded-xl p-4">
+          <div className="flex items-center justify-between"><h3 className="font-bold text-[14px]">Recent signals {signalsAreDemo&&<span className="ml-2 text-[10px] text-amber-400 font-bold">DEMO</span>}</h3><button onClick={()=>setView('signals')} className="text-[12px] text-cyan-300 hover:underline flex items-center gap-1">View all {React.createElement(ChevronRight,{size:14})}</button></div>
+          <div className="mt-3 space-y-2">{signals.slice(0,4).map((s,i)=>(
+            <div key={i} className="flex items-center gap-3 rounded-lg border border-[#1E293B] bg-[#0A0E14]/50 px-3 py-2.5">
+              <span className={`px-2 py-1 rounded-md text-[11px] font-extrabold ${s.dir==='BUY'?'bg-emerald-500/15 text-emerald-400':'bg-red-500/15 text-red-400'}`}>{s.dir}</span>
+              <div className="flex-1 min-w-0"><div className="text-[13px] font-semibold truncate">{s.inst} - RSI {typeof s.rsi==='number'?s.rsi.toFixed(1):s.rsi}</div><div className="text-[11px] text-slate-400 truncate">{s.cond||s.signal_name||'Signal'}</div></div>
+              <span className="mono text-[11px] text-slate-400 hidden sm:block">{s.time}</span>
+              <Badge tone={s.status==='Live'?'green':'slate'}>{s.status||'Demo'}</Badge>
+            </div>
+          ))}</div>
+        </div>
+        <div className="glass rounded-xl p-4">
+          <h3 className="font-bold text-[14px]">Signal distribution</h3>
+          <p className="text-[11px] text-slate-400 mt-0.5">{signalsAreDemo?'Demo data':'Live  |  '+signals.length+' signals'}</p>
+          <div className="mt-4 flex items-end gap-2 h-[96px]">{[42,58,38,71,64,84,52,66,74,60,88,70].map((v,i)=><div key={i} className="flex-1 rounded-t-md" style={{height:v+'%',background:i%3===0?'#22C55E':i%3===1?'#EF4444':'#F59E0B',opacity:.85}}/>)}</div>
+          <div className="mt-3 flex gap-4 text-[11px]">
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-400"/>BUY {signals.length>0?Math.round(signals.filter(s=>s.dir==='BUY').length/signals.length*100):0}%</span>
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-red-400"/>SELL {signals.length>0?Math.round(signals.filter(s=>s.dir==='SELL').length/signals.length*100):0}%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderSignals=()=>(
+    <div className="space-y-3 fade-up">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex bg-[#0F141D] border border-[#1E293B] rounded-lg p-1">{['All','BUY','SELL'].map(f=><button key={f} onClick={()=>setFilterDir(f)} className={`px-3 py-1.5 rounded-md text-[12px] font-semibold ${filterDir===f?'bg-cyan-500/20 text-cyan-200':'text-slate-400 hover:text-white'}`}>{f}</button>)}</div>
+        <Badge tone={engineOnline&&!signalsAreDemo?'green':'amber'}>{engineOnline&&!signalsAreDemo?'LIVE DATA':'DEMO MODE'}</Badge>
+        <span className="text-[12px] text-slate-400">{filteredSignals.length} signals  -  {symbol}  -  {tf}</span>
+        <div className="ml-auto flex gap-2"><button onClick={()=>setView('charts')} className="px-3 py-2 rounded-lg bg-cyan-500 text-[#0A0E14] text-[12px] font-bold">Open Chart</button></div>
+      </div>
+      {signalsAreDemo&&<div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">ENGINE OFFLINE - Showing demo signals. Start the Python engine to see real signals for {symbol} {tf}.</div>}
+      <div className="glass rounded-xl overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-left text-[13px]">
+            <thead><tr className="text-[11px] tracking-wider text-slate-400 border-b border-[#1E293B]"><th className="px-4 py-3">TIME</th><th className="px-4 py-3">INSTRUMENT</th><th className="px-4 py-3">DIRECTION</th><th className="px-4 py-3">PRICE</th><th className="px-4 py-3">RSI / STOCH / MACD</th><th className="px-4 py-3">CONF.</th><th className="px-4 py-3">STATUS</th></tr></thead>
+            <tbody>{filteredSignals.map((s,i)=><tr key={i} className="border-b border-[#1E293B]/60 hover:bg-white/[0.02]">
+              <td className="px-4 py-3 mono text-slate-300">{s.time}</td>
+              <td className="px-4 py-3 font-semibold">{s.inst}</td>
+              <td className="px-4 py-3"><span className={`px-2 py-1 rounded-md text-[11px] font-extrabold ${s.dir==='BUY'?'bg-emerald-500/15 text-emerald-400':'bg-red-500/15 text-red-400'}`}>{s.dir} SIGNAL</span></td>
+              <td className="px-4 py-3 mono">{typeof s.price==='number'?fmt(s.price,market.decimals):s.price}</td>
+              <td className="px-4 py-3 mono text-slate-300">{typeof s.rsi==='number'?s.rsi.toFixed(1):s.rsi} / {typeof s.stoch==='number'?s.stoch.toFixed(1):s.stoch} / {s.macd}</td>
+              <td className="px-4 py-3"><div className="flex items-center gap-2"><div className="w-14 h-1.5 rounded-full bg-slate-800 overflow-hidden"><div className="h-full bg-cyan-400" style={{width:s.conf+'%'}}/></div><span className="mono">{s.conf}%</span></div></td>
+              <td className="px-4 py-3"><Badge tone={s.status==='Live'?'green':s.status==='Active'?'cyan':'slate'}>{s.status}</Badge></td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </div>
+      <p className="text-[11px] text-slate-500">Alert-only. Signals are notifications - they do not place trades. PROXY DATA - NOT OLYMP TRADE PRICES.</p>
+    </div>
+  );
+
+  const renderMarkets=()=>(
+    <div className="space-y-3 fade-up">
+      <div className="flex flex-col md:flex-row gap-3">
+        <div className="relative flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search instruments..." className="w-full bg-[#0F141D] border border-[#1E293B] rounded-lg pl-9 pr-3 py-2.5 text-[13px] outline-none focus:border-cyan-500 placeholder:text-slate-500"/></div>
+        <div className="flex gap-1.5 flex-wrap">{['All','Forex','Crypto','Commodities','Indices','Other'].map(c=><button key={c} onClick={()=>setCat(c)} className={`px-3 py-2 rounded-lg border text-[12px] font-semibold ${cat===c?'bg-cyan-500/15 text-cyan-200 border-cyan-500/40':'border-[#1E293B] text-slate-300'}`}>{c}</button>)}</div>
+      </div>
+      <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">{filteredMarkets.map(m=>{
+        const isSel=m.symbol===symbol; const isFav=favs.includes(m.symbol); const ch=m.change; const live=m.symbol===symbol?livePrice:m.price;
+        return <div key={m.symbol} className={`rounded-xl border p-4 cursor-pointer transition ${isSel?'border-cyan-500/60 bg-cyan-500/[0.06]':'border-[#1E293B] bg-[#0F141D] hover:border-slate-600'}`} onClick={()=>pickMarket(m.symbol)}>
+          <div className="flex items-start justify-between">
+            <div><div className="font-bold text-[15px]">{m.symbol}</div><div className="text-[11px] text-slate-400 truncate">{m.name}</div></div>
+            <button aria-label={'Fav '+m.symbol} onClick={e=>{e.stopPropagation();toggleFav(m.symbol);}} className="p-1">{React.createElement(Star,{size:17,className:isFav?'fill-amber-400 text-amber-400':'text-slate-500'})}</button>
+          </div>
+          <div className="mt-3 flex items-end justify-between"><span className="mono text-[20px] font-bold">{fmt(live,m.decimals)}</span><span className={`flex items-center gap-1 text-[12px] font-bold ${ch>=0?'text-emerald-400':'text-red-400'}`}>{ch>=0?React.createElement(ArrowUpRight,{size:14}):React.createElement(ArrowDownRight,{size:14})}{ch>=0?'+':''}{ch.toFixed(2)}%</span></div>
+          <div className="mt-3 flex flex-wrap gap-1.5"><Badge tone="slate">TF {tf}</Badge><Badge tone="cyan">{m.cat}</Badge><Badge tone="amber">PROXY DATA</Badge></div>
+          {isSel&&<div className="mt-3 text-[11px] text-cyan-300 font-semibold">Selected - chart updated</div>}
+        </div>;
+      })}</div>
+      {filteredMarkets.length===0&&<p className="text-[13px] text-slate-400">No instruments match "{search}".</p>}
+    </div>
+  );
+
+  const renderCharts=()=>(
+    <div className="space-y-3 fade-up">
+      <div data-od-id="charts-grid" className="grid xl:grid-cols-[1fr_280px] gap-3">
+        <div data-od-id="primary-chart" className="glass rounded-xl p-3 md:p-4 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 md:gap-3">
+            <div className="flex items-center gap-2"><span className="text-[17px] font-extrabold">{symbol}</span><Badge tone="amber">PROXY DATA</Badge>{engineOnline&&hasSnap&&liveRsi!==null&&<Badge tone="green">LIVE INDICATORS</Badge>}</div>
+            <div className="flex bg-[#0A0E14] border border-[#1E293B] rounded-lg p-1 ml-auto">{TFS.map(t=><button key={t} onClick={()=>setTf(t)} className={`px-2.5 py-1.5 rounded-md text-[12px] font-bold ${tf===t?'bg-cyan-500 text-[#0A0E14]':'text-slate-300'}`}>{t}</button>)}</div>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 mono text-[12px]"><span className="text-slate-400">O <b className="text-white">{fmt(lastCandle.o,market.decimals)}</b></span><span className="text-slate-400">H <b className="text-emerald-400">{fmt(lastCandle.h,market.decimals)}</b></span><span className="text-slate-400">L <b className="text-red-400">{fmt(lastCandle.l,market.decimals)}</b></span><span className="text-slate-400">C <b className="text-white">{fmt(lastCandle.c,market.decimals)}</b></span><span className="text-slate-400">VOL <b className="text-white">{Math.round(lastCandle.vol)}K</b></span></div>
+          <p className="text-[10px] text-amber-400/80 mt-1 mono">OHLC above from SAMPLE chart data  -  indicator values below from Python engine</p>
+          <div className="mt-2"><CandleChart symbol={symbol} tf={tf} zoom={zoom} setZoom={setZoom} onHover={(c)=>setHoverCandle(c)}/></div>
+          <div data-od-id="indicator-row" className="grid md:grid-cols-3 gap-3 mt-2">
+            <IndicatorPanel title="RSI (14)" color="#22D3EE" type="rsi" liveValue={liveRsi} isLive={engineOnline&&liveRsi!==null} liveLabel={engineOnline?"PROXY DATA":null} offlineText={snapDataUnavailable?"-- NO DATA":"-- OFFLINE"}/>
+            <IndicatorPanel title="STOCHASTIC (14,3,3)" color="#F59E0B" type="stoch" liveValue={liveStochK!==null&&liveStochD!==null?liveStochK+' / '+liveStochD.toFixed(1):liveStochK} isLive={engineOnline&&liveStochK!==null} liveLabel={engineOnline?"PROXY DATA":null} offlineText={snapDataUnavailable?"-- NO DATA":"-- OFFLINE"}/>
+            <IndicatorPanel title="MACD (12,26,9)" color="#22C55E" type="macd" liveValue={liveMacd} isLive={engineOnline&&liveMacd!==null} liveLabel={engineOnline?"PROXY DATA":null} offlineText={snapDataUnavailable?"-- NO DATA":"-- OFFLINE"}/>
+          </div>
+        </div>
+        <aside className="space-y-3">
+          <div className="glass rounded-xl p-4"><h3 className="text-[12px] font-bold tracking-wider text-slate-400">INSTRUMENT</h3><div className="mt-2 text-[15px] font-bold">{market.name}</div><div className="mono text-[22px] font-bold mt-1">{fmt(livePrice,market.decimals)}</div><div className={`text-[12px] font-bold ${changePct>=0?'text-emerald-400':'text-red-400'}`}>{changePct>=0?'up':'dn'} {Math.abs(changePct).toFixed(2)}%  DEMO tick</div><div className="mt-3 space-y-2 text-[12px]"><div className="flex justify-between"><span className="text-slate-400">Yahoo sym</span><b className="mono">{market.yahooSym}</b></div><div className="flex justify-between"><span className="text-slate-400">Data source</span><b className="text-amber-300">Proxy (Yahoo)</b></div><div className="flex justify-between"><span className="text-slate-400">Engine</span><b className={engineOnline?'text-emerald-400':'text-red-400'}>{engineOnline?'ONLINE':'OFFLINE'}</b></div></div></div>
+          <div className="glass rounded-xl p-4"><h3 className="text-[12px] font-bold tracking-wider text-slate-400">INDICATOR VALUES</h3><div className="mt-3 space-y-2.5 text-[12px]">{[['RSI (14)',liveRsi!==null?liveRsi.toFixed(1):'N/A',liveRsi!==null?(liveRsi>70?'Overbought':liveRsi<30?'Oversold':'Neutral'):noDataLabel],['Stoch %K',liveStochK!==null?liveStochK.toFixed(1):'N/A',liveStochK!==null?(liveStochK>80?'Overbought':liveStochK<20?'Oversold':'Rising'):noDataLabel],['Stoch %D',liveStochD!==null?liveStochD.toFixed(1):'N/A',''],['MACD Hist',liveMacd!==null?((liveMacd>=0?'+':'')+liveMacd.toFixed(5)):'N/A',liveMacd!==null?(liveMacd>0?'Bullish':'Bearish'):noDataLabel],['MACD Line',liveMacdLine!==null?((liveMacdLine>=0?'+':'')+liveMacdLine.toFixed(5)):'N/A','']].map(([a,b,c])=><div key={a} className="flex justify-between gap-2"><span className="text-slate-400">{a}</span><span className="text-right"><b className="mono">{b}</b>{c?<span className="text-slate-500 ml-1">- {c}</span>:null}</span></div>)}</div><p className="mt-3 text-[10px] text-slate-500">Values computed by Python engine from Yahoo Finance proxy data. NOT Olymp Trade prices.</p></div>
+          <div className="glass rounded-xl p-4"><div className="flex gap-2"><button onClick={()=>setView('alerts')} className="flex-1 py-2 rounded-lg border border-[#1E293B] text-[12px] font-semibold hover:border-cyan-500">Alert Conditions</button><button onClick={()=>setView('comparison')} className="flex-1 py-2 rounded-lg bg-cyan-500 text-[#0A0E14] text-[12px] font-bold">Compare</button></div></div>
+        </aside>
+      </div>
+    </div>
+  );
+
+  const renderComparison=()=>(
+    <div className="space-y-3 fade-up">
+      <div className="glass rounded-xl p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex flex-col gap-1 text-[11px] font-bold tracking-wider text-slate-400">SHARED INSTRUMENT<select value={symbol} onChange={e=>setSymbol(e.target.value)} className="bg-[#0A0E14] border border-[#1E293B] rounded-lg px-3 py-2.5 text-[13px] font-semibold text-white min-w-[150px]">{MARKETS.map(m=><option key={m.symbol} value={m.symbol}>{m.symbol} - {m.name}</option>)}</select></label>
+          <div className="flex flex-col gap-1"><span className="text-[11px] font-bold tracking-wider text-slate-400">SHARED TIMEFRAME</span><div className="flex bg-[#0A0E14] border border-[#1E293B] rounded-lg p-1">{TFS.map(t=><button key={t} onClick={()=>setTf(t)} className={`px-2.5 py-1.5 rounded-md text-[12px] font-bold ${tf===t?'bg-cyan-500 text-[#0A0E14]':'text-slate-300'}`}>{t}</button>)}</div></div>
+          <div className="flex flex-col gap-1"><span className="text-[11px] font-bold tracking-wider text-slate-400">COMPARISON STATUS</span><div className="flex gap-1.5">{['MATCH','MISMATCH','UNVERIFIED'].map(s=>{const active=comparison===s; return <button key={s} onClick={()=>{setComparison(s);setCompareNote(s==='MATCH'?'Candles visually matched.':s==='MISMATCH'?'Candles did not match.':'Not yet compared.'); setToast('Comparison status: '+s);}} className={`px-3 py-2 rounded-lg text-[12px] font-bold ${active?(s==='MATCH'?'bg-emerald-500 text-[#0A0E14]':s==='MISMATCH'?'bg-red-500 text-white':'bg-slate-700 text-white'):'border border-[#1E293B] text-slate-300'}`}>{s}</button>; })}</div></div>
+        </div>
+        <p className="mt-3 text-[12px] text-slate-400 leading-relaxed">Set the SAME instrument + timeframe manually in Olymp Trade - this app cannot control Olymp Trade. <b className="text-white">{comparison}</b> - {compareNote}</p>
+        <p className="mt-1 text-[11px] text-slate-500">ALERT-ONLY. No automated clicks, orders, or broker execution.</p>
+      </div>
+      <div className="glass rounded-xl px-4 py-3 flex flex-wrap items-center gap-3">
+        <span className="text-[11px] font-bold tracking-wider text-slate-400">PANEL WIDTHS</span>
+        <label className="flex items-center gap-2 text-[12px] font-semibold"><span className="text-cyan-300">Left {leftPct}%</span><input type="range" min={30} max={70} value={leftPct} onChange={e=>setLeftPct(Number(e.target.value))} className="w-[160px]"/><span className="text-slate-400">Right {100-leftPct}%</span></label>
+        <div className="flex gap-1.5">{[[50,'50/50'],[60,'60/40'],[40,'40/60']].map(([v,label])=><button key={v} onClick={()=>setLeftPct(v)} className={`px-3 py-1.5 rounded-lg border text-[12px] font-bold ${leftPct===v?'bg-cyan-500 text-[#0A0E14] border-cyan-500':'border-[#1E293B] text-slate-300'}`}>{label}</button>)}</div>
+      </div>
+      <div ref={compRef} className="comparison-shell flex rounded-xl overflow-hidden border border-[#1E293B]" style={{height:'calc(100dvh - 330px)',minHeight:'560px'}}>
+        <section className="comparison-panel min-w-0 overflow-y-auto p-4" style={{width:leftPct+'%'}}>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold text-[13px]">OLYMP MONITOR - SAMPLE CHART / PROXY INDICATORS - NOT OLYMP TRADE PRICES</h3>{engineOnline&&hasSnap&&liveRsi!==null?<Badge tone="green">LIVE INDICATORS</Badge>:engineOnline&&hasSnap&&snapDataUnavailable?<Badge tone="amber">NO 1m DATA</Badge>:<Badge tone="amber">ENGINE OFFLINE</Badge>}</div>
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 mono text-[12px]"><span className="text-slate-400">O <b>{fmt(lastCandle.o,market.decimals)}</b></span><span className="text-slate-400">H <b className="text-emerald-400">{fmt(lastCandle.h,market.decimals)}</b></span><span className="text-slate-400">L <b className="text-red-400">{fmt(lastCandle.l,market.decimals)}</b></span><span className="text-slate-400">C <b>{fmt(lastCandle.c,market.decimals)}</b></span></div>
+          <div className="mt-2"><CandleChart symbol={symbol} tf={tf} compact zoom={zoom} setZoom={setZoom} onHover={(c)=>setHoverCandle(c)}/></div>
+          <div className="grid md:grid-cols-3 gap-3 mt-3">
+            <IndicatorPanel title="RSI (14)" color="#22D3EE" type="rsi" liveValue={liveRsi} isLive={engineOnline&&liveRsi!==null} offlineText={snapDataUnavailable?"-- NO DATA":"-- OFFLINE"}/>
+            <IndicatorPanel title="STOCHASTIC" color="#F59E0B" type="stoch" liveValue={liveStochK} isLive={engineOnline&&liveStochK!==null} offlineText={snapDataUnavailable?"-- NO DATA":"-- OFFLINE"}/>
+            <IndicatorPanel title="MACD" color="#22C55E" type="macd" liveValue={liveMacd} isLive={engineOnline&&liveMacd!==null} offlineText={snapDataUnavailable?"-- NO DATA":"-- OFFLINE"}/>
+          </div>
+        </section>
+        <div role="separator" onMouseDown={startDividerDrag} className="divider-glow w-[10px] shrink-0 cursor-col-resize flex items-center justify-center"><span className="w-[3px] h-10 rounded-full bg-cyan-200"/></div>
+        <section className="comparison-panel min-w-0 flex flex-col overflow-hidden" style={{width:(100-leftPct)+'%'}}>
+          <div className="p-3 border-b border-[#1E293B] shrink-0">
+            <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold text-[13px]">OLYMP TRADE - REAL EXTERNAL WEBSITE (IF EMBED ALLOWED)</h3><span className={`inline-flex items-center px-2.5 py-1 rounded-full border text-[11px] font-bold ${embedPill.cls}`}>{embedPill.label}</span></div>
+            <p className="mt-2 text-[11.5px] text-slate-400 leading-relaxed">Embedding may be blocked by X-Frame-Options/CSP. This app cannot bypass browser security policies.</p>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <a href="https://olymptrade.com" target="_blank" rel="noreferrer" onClick={()=>setEmbedStatus('EXTERNAL')} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-amber-500 text-[#0A0E14] font-extrabold text-[12px] hover:bg-amber-400">OPEN IN NEW TAB {React.createElement(ArrowUpRight,{size:15})}</a>
+              <button onClick={()=>{setEmbedAttempt(a=>a+1);setEmbedStatus('CHECKING');}} className="px-4 py-2.5 rounded-lg border border-[#1E293B] text-[12px] font-bold hover:border-cyan-500">RETRY EMBED</button>
+              <button onClick={()=>setEmbedStatus('VERIFIED')} className="px-3 py-2.5 rounded-lg border border-emerald-500/50 text-emerald-300 text-[12px] font-bold">I see Olymp Trade</button>
+              <button onClick={()=>setEmbedStatus('UNAVAILABLE')} className="px-3 py-2.5 rounded-lg border border-red-500/50 text-red-300 text-[12px] font-bold">Blank / blocked</button>
+            </div>
+          </div>
+          {embedStatus==='UNAVAILABLE'?(
+            <div className="flex-1 overflow-y-auto p-4">
+              <div className="glass rounded-xl border border-red-500/30 bg-red-500/10 p-4">
+                <h4 className="font-bold text-red-200">Embedding unavailable</h4>
+                <p className="text-[12.5px] text-red-100/90 mt-2 leading-relaxed">Olymp Trade blocked the iframe embed. No fake chart is shown.</p>
+                <ul className="mt-3 space-y-1.5 text-[12.5px] text-slate-200 list-disc pl-5"><li>Olymp Trade uses X-Frame-Options / CSP frame-ancestors.</li><li>Browser enforces this refusal.</li><li>This app cannot bypass Olymp Trade security.</li></ul>
+                <div className="mt-4"><a href="https://olymptrade.com" target="_blank" rel="noreferrer" onClick={()=>setEmbedStatus('EXTERNAL')} className="inline-flex items-center gap-1.5 px-5 py-3 rounded-lg bg-amber-500 text-[#0A0E14] font-extrabold text-[13px] hover:bg-amber-400">OPEN IN NEW TAB {React.createElement(ArrowUpRight,{size:16})}</a></div>
+                <p className="mt-3 text-[11px] text-slate-400">To compare: open Olymp Trade in a new tab, select {symbol}, match timeframe {tf}, compare visually.</p>
+              </div>
+            </div>
+          ):(
+            <div className="flex-1 min-h-0 bg-black/60"><iframe key={embedAttempt} src="https://olymptrade.com" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" allowFullScreen title="Olymp Trade" onLoad={()=>setEmbedStatus(s=>s==='CHECKING'?'EMBEDDED':s)} className="w-full h-full block border-0"/></div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+
+  const renderAlerts=()=>(
+    <div className="space-y-3 fade-up">
+      <div className="flex flex-wrap gap-2"><span className="text-[12px] text-slate-400">ACTIVE CONDITIONS:</span>{['RSI thresholds',stochOn&&'Stochastic',macdOn&&'MACD','Combined '+combined,candleClose&&'Candle-close'].filter(Boolean).map(c=><span key={c} className="px-2.5 py-1 rounded-full bg-cyan-500/15 text-cyan-200 border border-cyan-500/30 text-[11px] font-bold">{c}</span>)}</div>
+      <div className="grid lg:grid-cols-2 gap-3">
+        <div className="glass rounded-xl p-4 space-y-5">
+          <div><div className="flex justify-between text-[13px] font-semibold"><span>RSI Overbought</span><span className="mono text-amber-300">{ob}</span></div><input type="range" min={50} max={90} value={ob} onChange={e=>setOb(Number(e.target.value))} className="w-full mt-2"/><p className="text-[11px] text-slate-500">Alert when RSI rises above this.</p></div>
+          <div><div className="flex justify-between text-[13px] font-semibold"><span>RSI Oversold</span><span className="mono text-cyan-300">{os}</span></div><input type="range" min={10} max={50} value={os} onChange={e=>setOs(Number(e.target.value))} className="w-full mt-2"/><p className="text-[11px] text-slate-500">Alert when RSI falls below this.</p></div>
+          <div><div className="flex justify-between text-[13px] font-semibold"><span>Cooldown</span><span className="mono text-white">{cooldown} min</span></div><input type="range" min={1} max={60} value={cooldown} onChange={e=>setCooldown(Number(e.target.value))} className="w-full mt-2"/><p className="text-[11px] text-slate-500">Min gap between repeat alerts for same instrument.</p></div>
+          <div className="grid grid-cols-2 gap-3"><label className="flex flex-col gap-1 text-[12px] font-semibold">Instrument<select value={symbol} onChange={e=>setSymbol(e.target.value)} className="bg-[#0A0E14] border border-[#1E293B] rounded-lg px-3 py-2.5 text-[13px]">{MARKETS.map(m=><option key={m.symbol}>{m.symbol}</option>)}</select></label><label className="flex flex-col gap-1 text-[12px] font-semibold">Timeframe<select value={tf} onChange={e=>setTf(e.target.value)} className="bg-[#0A0E14] border border-[#1E293B] rounded-lg px-3 py-2.5 text-[13px]">{TFS.map(t=><option key={t}>{t}</option>)}</select></label></div>
+        </div>
+        <div className="glass rounded-xl p-4 space-y-3">
+          {[{label:'Stochastic crossover',desc:'Alert on %K crossing %D in overbought/oversold zones',v:stochOn,set:setStochOn},{label:'MACD crossover',desc:'Alert when MACD crosses its signal line',v:macdOn,set:setMacdOn},{label:'Candle-close confirmation',desc:'Only alert after candle closes - avoids intra-candle noise',v:candleClose,set:setCandleClose}].map((t,i)=>(
+            <div key={i} className="flex items-center justify-between gap-3 rounded-lg border border-[#1E293B] bg-[#0A0E14]/50 px-3 py-3"><div><div className="text-[13px] font-semibold">{t.label}</div><div className="text-[11px] text-slate-400">{t.desc}</div></div><button role="switch" aria-checked={t.v} onClick={()=>t.set(!t.v)} className={`w-11 h-6 shrink-0 rounded-full relative transition ${t.v?'bg-cyan-500':'bg-slate-700'}`}><span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full transition-all ${t.v?'left-[22px]':'left-0.5'}`}/></button></div>
+          ))}
+          <div className="rounded-lg border border-[#1E293B] bg-[#0A0E14]/50 p-3"><div className="text-[13px] font-semibold">Combined conditions</div><p className="text-[11px] text-slate-400 mt-0.5">AND = all conditions must fire. OR = any condition fires.</p><div className="mt-2 flex gap-2">{['AND','OR'].map(v=><button key={v} onClick={()=>setCombined(v)} className={`flex-1 py-2 rounded-lg text-[12px] font-bold ${combined===v?'bg-cyan-500 text-[#0A0E14]':'border border-[#1E293B] text-slate-300'}`}>{v}</button>)}</div></div>
+          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[12px] leading-relaxed text-amber-100"><b>Config summary:</b> {symbol} - {tf} - RSI {os}/{ob} - {stochOn?'Stoch ON':'Stoch OFF'} - {macdOn?'MACD ON':'MACD OFF'} - {combined} - Cooldown {cooldown}m - {candleClose?'Candle-close ON':'Candle-close OFF'}</div>
+          <div className="rounded-lg border border-blue-500/30 bg-blue-500/10 p-3 text-[11px] text-blue-200 leading-relaxed"><b>To apply conditions to the Python engine:</b> Edit <code className="bg-black/30 px-1 rounded">olymp-monitor/config.json</code> and restart the engine. Changes here are UI-only previews.</div>
+          <p className="text-[11px] text-slate-500 text-center">Alert-only - no trades are placed.</p>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderNotifications=()=>(
+    <div className="space-y-3 fade-up">
+      <div className="flex flex-wrap items-center gap-2"><Badge tone="amber">{unread} UNREAD</Badge><span className="text-[12px] text-slate-400">{notifs.length} total</span><button onClick={()=>setNotifs(n=>n.map(x=>({...x,read:true})))} className="ml-auto px-3 py-2 rounded-lg border border-[#1E293B] text-[12px] font-semibold hover:border-cyan-500">Mark all as read</button></div>
+      <div className="grid lg:grid-cols-3 gap-3">
+        <div className="lg:col-span-2 space-y-2">{notifs.map(n=>(
+          <div key={n.id} className={`glass rounded-xl p-4 ${n.read?'opacity-70':''}`}>
+            <div className="flex items-start gap-3">
+              <span className={`px-2.5 py-1 rounded-md text-[11px] font-extrabold shrink-0 ${n.dir==='BUY'?'bg-emerald-500/15 text-emerald-400':'bg-red-500/15 text-red-400'}`}>{n.dir}</span>
+              <div className="flex-1 min-w-0">
+                <div className="flex flex-wrap gap-2 items-center"><b className="text-[14px]">{n.inst}</b><span className="mono text-[13px]">{fmt(n.price,market.decimals)}</span><span className="text-[11px] text-slate-400">{n.tf} - {n.time}</span>{n.isDemo&&<Badge tone="slate">DEMO</Badge>}</div>
+                <p className="text-[12px] text-slate-300 mt-1">{n.cond}</p>
+                <p className="mono text-[11px] text-slate-500 mt-1">RSI {typeof n.rsi==='number'?n.rsi.toFixed(1):n.rsi} - Stoch {typeof n.stoch==='number'?n.stoch.toFixed(1):n.stoch} - MACD {n.macd} - Conf {n.conf}%</p>
+              </div>
+              {!n.read&&<button onClick={()=>setNotifs(list=>list.map(x=>x.id===n.id?{...x,read:true}:x))} className="shrink-0 px-2.5 py-1.5 rounded-lg border border-[#1E293B] text-[11px] font-semibold">Read</button>}
+            </div>
+          </div>
+        ))}</div>
+        <div className="glass rounded-xl p-4 h-fit space-y-3">
+          <div className="flex items-center gap-2">{React.createElement(Bell,{size:16,className:"text-cyan-300"})}<h3 className="font-bold text-[14px]">Browser notifications</h3></div>
+          <p className="text-[12px] text-slate-400 leading-relaxed">Allow browser notifications to hear alerts even when this tab is in the background.</p>
+          <div className="flex items-center justify-between text-[12px]"><span className="text-slate-400">Permission</span><b>{typeof Notification!=='undefined'?Notification.permission:'unsupported'}</b></div>
+          <button onClick={testNotification} className="w-full py-2.5 rounded-lg bg-cyan-500 text-[#0A0E14] font-bold text-[12px]">Test Notification</button>
+          <div className="pt-3 border-t border-[#1E293B] text-[11px] text-slate-500">Telegram alerts configured in olymp-monitor/config.json. Push: {notifPush?'On':'Off'}</div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderHistory=()=>(
+    <div className="space-y-3 fade-up">
+      <div className="grid grid-cols-3 gap-3">{[['Total signals',String(signals.length),signalsAreDemo?'Demo':'Live'],['BUY signals',String(signals.filter(s=>s.dir==='BUY').length),''],['SELL signals',String(signals.filter(s=>s.dir==='SELL').length),'']].map(([a,b,c])=><div key={a} className="glass rounded-xl p-4"><div className="text-[10px] tracking-wider text-slate-400 font-bold">{a}</div><div className="text-[22px] font-extrabold mt-1">{b}</div><div className="text-[11px] text-slate-500">{c}</div></div>)}</div>
+      {signalsAreDemo&&<div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">ENGINE OFFLINE - Start engine for real signal history for {symbol} {tf}.</div>}
+      <div className="flex gap-2">{['All','BUY','SELL'].map(f=><button key={f} onClick={()=>setFilterDir(f)} className={`px-3 py-2 rounded-lg border text-[12px] font-semibold ${filterDir===f?'bg-cyan-500/15 text-cyan-200 border-cyan-500/40':'border-[#1E293B] text-slate-300'}`}>{f}</button>)}</div>
+      <div className="glass rounded-xl overflow-hidden">
+        <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-[13px]"><thead><tr className="text-[11px] text-slate-400 border-b border-[#1E293B]"><th className="px-4 py-3">TIME</th><th className="px-4 py-3">INSTRUMENT</th><th className="px-4 py-3">DIRECTION</th><th className="px-4 py-3">RSI</th><th className="px-4 py-3">STOCH</th><th className="px-4 py-3">STATUS</th></tr></thead><tbody>{filteredSignals.map((s,i)=><tr key={i} className="border-b border-[#1E293B]/60"><td className="px-4 py-3 mono">{s.time}</td><td className="px-4 py-3 font-semibold">{s.inst}</td><td className="px-4 py-3"><span className={s.dir==='BUY'?'text-emerald-400 font-bold':'text-red-400 font-bold'}>{s.dir}</span></td><td className="px-4 py-3 mono">{typeof s.rsi==='number'?s.rsi.toFixed(1):s.rsi}</td><td className="px-4 py-3 mono">{typeof s.stoch==='number'?s.stoch.toFixed(1):s.stoch}</td><td className="px-4 py-3"><Badge tone={s.status==='Live'?'green':s.status==='Active'?'cyan':'slate'}>{s.status}</Badge></td></tr>)}</tbody></table></div>
+      </div>
+    </div>
+  );
+
+  const renderEngine=()=>{
+    const instruments = engineStatus?.instruments||[];
+    const uptimeSecs = engineStatus ? Math.round((new Date(engineStatus.current_time).getTime()-new Date(engineStatus.started_at).getTime())/1000) : 0;
+    const uptimeStr = uptimeSecs>3600 ? Math.floor(uptimeSecs/3600)+'h '+Math.floor((uptimeSecs%3600)/60)+'m' : uptimeSecs>60 ? Math.floor(uptimeSecs/60)+'m '+uptimeSecs%60+'s' : uptimeSecs+'s';
+    return <div className="space-y-3 fade-up">
+      {!engineOnline&&<div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4"><h4 className="font-bold text-red-200 flex items-center gap-2">{React.createElement(TerminalIcon,{size:16})} Python Engine Offline</h4><p className="text-[12.5px] text-red-100/90 mt-2 leading-relaxed">The engine is not running or is not reachable at <code className="bg-black/30 px-1 rounded">{window.location.origin}/api/health</code></p><div className="mt-3 rounded-lg bg-black/40 p-3 mono text-[11px] text-slate-300 space-y-1"><p># Start engine (from project root):</p><p className="text-cyan-300">cd olymp-monitor</p><p className="text-cyan-300">python monitor.py</p><p className="mt-2 text-slate-400"># The engine must have api_server.enabled: true in config.json</p></div></div>}
+      <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-3">{[
+        {a:'Python Engine',b:engineOnline?'ONLINE':'OFFLINE',tone:engineOnline?'emerald':'red'},
+        {a:'Uptime',b:engineOnline?uptimeStr:'N/A',tone:'slate'},
+        {a:'Version',b:engineStatus?.engine_version||'N/A',tone:'slate'},
+        {a:'API Server',b:engineOnline?'http://localhost:8765':'OFFLINE',tone:engineOnline?'cyan':'red'},
+        {a:'Last Heartbeat',b:now.toLocaleTimeString('en-GB'),tone:'slate'},
+        {a:'Current Time',b:engineStatus?.current_time||now.toISOString(),tone:'slate'},
+        {a:'Instruments',b:String(instruments.length)+' watched',tone:'slate'},
+        {a:'Proxy Notice',b:'Yahoo Finance',tone:'amber'},
+      ].map((k,i)=><div key={i} className="glass rounded-xl p-4"><div className="flex items-center justify-between"><span className="text-[10px] font-bold tracking-wider text-slate-400">{k.a}</span><span className={`w-2 h-2 rounded-full ${engineOnline?'bg-emerald-400 pulse-dot':'bg-red-400'}`}/></div><div className={`mt-2 font-bold text-[15px] [overflow-wrap:anywhere] text-${k.tone}-400`}>{k.b}</div></div>)}
+      </div>
+      {instruments.length>0&&<div className="glass rounded-xl p-4"><h3 className="font-bold text-[14px] mb-3">Watched Instruments</h3><div className="overflow-x-auto"><table className="w-full text-[12px]"><thead><tr className="text-[11px] text-slate-400 border-b border-[#1E293B]"><th className="px-3 py-2 text-left">SYMBOL</th><th className="px-3 py-2 text-left">TF</th><th className="px-3 py-2 text-left">STATUS</th><th className="px-3 py-2 text-left">LAST UPDATED</th></tr></thead><tbody>{instruments.map((inst,i)=><tr key={i} className="border-b border-[#1E293B]/60"><td className="px-3 py-2 font-semibold">{inst.symbol}</td><td className="px-3 py-2 mono">{inst.timeframe}</td><td className="px-3 py-2"><Badge tone={inst.status==='ok'?'green':'red'}>{inst.status}</Badge></td><td className="px-3 py-2 mono text-slate-400">{inst.last_updated}</td></tr>)}</tbody></table></div></div>}
+      <div className="grid lg:grid-cols-2 gap-3">
+        <div className="glass rounded-xl p-4"><h3 className="font-bold text-[14px] flex items-center gap-2">{React.createElement(TerminalIcon,{size:16,className:"text-cyan-300"})} Setup Instructions</h3><div className="mt-3 rounded-lg bg-black/50 border border-[#1E293B] p-3 mono text-[11px] leading-relaxed space-y-1.5"><p className="text-slate-500"># 1. Ensure config.json has api_server enabled:</p><p className="text-amber-400">{'"api_server": {"enabled": true, "port": 8765}'}</p><p className="text-slate-500 mt-2"># 2. Start the engine:</p><p className="text-cyan-300">python olymp-monitor/monitor.py</p><p className="text-slate-500 mt-2"># 3. Open this terminal:</p><p className="text-cyan-300">http://localhost:8765/</p></div></div>
+        <div className="glass rounded-xl p-4"><h3 className="font-bold text-[14px]">Windows Background Service</h3><div className="mt-3 space-y-2 text-[12px] text-slate-300"><p>Use Task Scheduler to start monitor.py at login:</p><div className="rounded-lg bg-black/40 p-2 mono text-[11px] mt-2"><p className="text-cyan-300">python olymp-monitor/install_task.py</p></div><p className="mt-2 text-slate-400">This registers the engine as a Task Scheduler task that starts on login and restarts on failure.</p><div className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-[11px] text-amber-200">Note: Windows sleep/hibernate suspends the engine. Keep laptop plugged in and disable sleep in Windows Power Settings for continuous operation.</div></div></div>
+      </div>
+    </div>;
+  };
+
+  const renderSettings=()=>(
+    <div className="space-y-3 fade-up max-w-[860px]">
+      <div className="glass rounded-xl p-4"><h3 className="font-bold">Background</h3><div className="mt-3 flex flex-wrap gap-2">{[['transparent','Transparent'],['dark','Dark'],['blur','Blur+']].map(([v,label])=><button key={v} onClick={()=>setBgMode(v)} className={`px-4 py-2.5 rounded-lg border text-[12px] font-bold ${bgMode===v?'bg-cyan-500 text-[#0A0E14] border-cyan-500':'border-[#1E293B] text-slate-300'}`}>{label}</button>)}</div></div>
+      <div className="glass rounded-xl p-4"><h3 className="font-bold">Engine API</h3><div className="mt-3 flex items-center gap-3 text-[12px]"><span className="text-slate-400">URL</span><code className="bg-black/30 px-2 py-1 rounded mono text-cyan-300">{window.location.origin}/api/</code><Badge tone={engineOnline?'green':'red'}>{engineOnline?'CONNECTED':'OFFLINE'}</Badge></div><p className="mt-2 text-[11px] text-slate-500">The terminal calls this engine. Start monitor.py to connect.</p></div>
+      <div className="glass rounded-xl p-4"><h3 className="font-bold">Notifications</h3><div className="mt-3 space-y-3">{[{l:'Browser push',d:'Show alerts when tab is in background',v:notifPush,s:setNotifPush},{l:'Telegram alerts',d:'Configured in config.json (telegram_token + chat_id)',v:notifTelegram,s:setNotifTelegram}].map((t,i)=><div key={i} className="flex items-center justify-between gap-3"><div><div className="text-[13px] font-semibold">{t.l}</div><div className="text-[11px] text-slate-400">{t.d}</div></div><button role="switch" aria-checked={t.v} onClick={()=>t.s(!t.v)} className={`w-11 h-6 rounded-full relative shrink-0 ${t.v?'bg-cyan-500':'bg-slate-700'}`}><span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full transition-all ${t.v?'left-[22px]':'left-0.5'}`}/></button></div>)}</div></div>
+      <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4">{React.createElement(Lock,{size:16,className:"inline mr-2 text-red-300"})}<span className="font-bold text-red-300">Danger zone - Alert-only</span><p className="text-[12px] text-red-100/80 mt-1 leading-relaxed">OLYMP MONITOR never places trades, deposits, or withdrawals. No order controls in this app by design.</p></div>
+      <div className="glass rounded-xl p-4"><h3 className="font-bold">Data Labels</h3><div className="mt-3 flex flex-wrap gap-2"><Badge tone="green">LIVE DATA (engine online)</Badge><Badge tone="amber">PROXY DATA (Yahoo Finance)</Badge><Badge tone="slate">SAMPLE DATA (chart sparklines)</Badge><Badge tone="red">ENGINE OFFLINE</Badge></div><p className="mt-2 text-[11px] text-slate-500">Every screen identifies its data source. Proxy data is NOT Olymp Trade prices.</p></div>
+    </div>
+  );
+
+  const titles = {overview:'Overview',signals:'Live Signals',markets:'Market Selection',charts:'Charts & Analysis',comparison:'Market Comparison',alerts:'Alert Conditions',notifications:'Notifications',history:'Signal History',engine:'Engine Monitoring',settings:'Settings'};
+  const content = {overview:renderOverview(),signals:renderSignals(),markets:renderMarkets(),charts:renderCharts(),comparison:renderComparison(),alerts:renderAlerts(),notifications:renderNotifications(),history:renderHistory(),engine:renderEngine(),settings:renderSettings()}[view];
+
+  return (
+    <div data-bg-mode={bgMode} style={{minHeight:'100dvh',background:bgMode==='dark'?'#0A0E14':'transparent',position:'relative'}} className="overflow-x-clip text-[#E6EDF3]">
+      {bgMode!=='dark'&&<div className="ambient-layer" aria-hidden="true"/>}
+      <div style={{position:'relative',zIndex:1}}>
+        <div className="bg-amber-500 text-[#0A0E14] text-center text-[11px] md:text-[12px] font-extrabold tracking-wide py-1.5 px-2">SAMPLE DATA - DEMO MODE &nbsp;|&nbsp; PROXY DATA - NOT OLYMP TRADE PRICES &nbsp;|&nbsp; ALERT-ONLY - NO TRADE EXECUTION</div>
+        <header data-od-id="topbar" className="glass-topbar sticky top-0 z-30 border-b border-[#1E293B]">
+          <div className="flex items-center gap-3 px-3 md:px-4 h-[60px]">
+            <div className="flex items-center gap-2.5 shrink-0"><div className="w-9 h-9 rounded-lg bg-gradient-to-br from-cyan-400 to-emerald-500 flex items-center justify-center font-extrabold text-[#0A0E14] text-[16px]">O</div><div className="leading-none"><div className="font-extrabold tracking-[0.14em] text-[14px]">OLYMP <span className="text-cyan-300">MONITOR</span></div><div className="text-[10px] text-slate-500 tracking-wider mt-0.5">TRADING MONITOR - TERMINAL</div></div></div>
+            <div className="hidden lg:flex items-center gap-2 ml-2">
+              <span className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border text-[11px] font-bold ${engineOnline?'bg-emerald-500/10 border-emerald-500/30 text-emerald-300':'bg-red-500/10 border-red-500/30 text-red-300'}`}><span className={`w-2 h-2 rounded-full ${engineOnline?'bg-emerald-400 pulse-dot':'bg-red-400'}`}/>{engineOnline?'ENGINE: ONLINE':'ENGINE: OFFLINE'}</span>
+              <span className="px-2.5 py-1.5 rounded-full bg-[#0A0E14] border border-[#1E293B] text-[12px] font-bold">{symbol} - <span className="text-cyan-300 mono">{fmt(livePrice,market.decimals)}</span></span>
+            </div>
+            <div className="ml-auto flex items-center gap-2">
+              <div className="hidden md:flex bg-[#0A0E14] border border-[#1E293B] rounded-lg p-1">{TFS.map(t=><button key={t} onClick={()=>setTf(t)} className={`px-2 py-1.5 rounded-md text-[12px] font-bold ${tf===t?'bg-cyan-500 text-[#0A0E14]':'text-slate-300 hover:text-white'}`}>{t}</button>)}</div>
+              <Badge tone="amber">PROXY DATA</Badge>
+              <div className="hidden xl:flex items-center gap-1 bg-[#0A0E14] border border-[#1E293B] rounded-lg p-1"><span className="pl-1 pr-0.5 text-[10px] font-bold tracking-wider text-slate-400">BG</span>{[['transparent','Transparent'],['dark','Dark'],['blur','Blur+']].map(([v,label])=><button key={v} onClick={()=>setBgMode(v)} className={`px-2 py-1.5 rounded-md text-[11px] font-bold ${bgMode===v?'bg-cyan-500 text-[#0A0E14]':'text-slate-400'}`}>{label}</button>)}</div>
+              <button onClick={()=>setView('notifications')} className="relative p-2 rounded-lg border border-[#1E293B] hover:border-cyan-500">{React.createElement(Bell,{size:18})}{unread>0&&<span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-[10px] font-bold flex items-center justify-center">{unread}</span>}</button>
+            </div>
+          </div>
+        </header>
+        <div className="od-body" data-od-id="body">
+          <aside data-od-id="sidebar" className="glass-sidebar hidden lg:flex flex-col w-[232px] shrink-0 sticky top-[60px] h-[calc(100dvh-60px)] border-r border-[#1E293B] p-3 overflow-y-auto">
+            <nav className="space-y-1">{NAV.map(n=>{ const Icon=n.icon; const active=view===n.id; return <button key={n.id} onClick={()=>setView(n.id)} className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[13px] font-semibold text-left transition ${active?'bg-cyan-500/15 text-cyan-200 border border-cyan-500/30':'text-slate-300 hover:bg-white/[0.03] border border-transparent'}`}>{React.createElement(Icon,{size:17,className:active?'text-cyan-300':'text-slate-400'})}{n.label}{n.id==='notifications'&&unread>0&&<span className="ml-auto min-w-[20px] h-5 px-1 rounded-full bg-red-500 text-[11px] font-bold flex items-center justify-center">{unread}</span>}</button>; })}</nav>
+            <div className="mt-auto pt-4 space-y-3">
+              <div className="rounded-xl border border-[#1E293B] bg-[#0A0E14] p-3"><div className="flex items-center gap-2 text-[11px] font-bold tracking-wider text-slate-400">{React.createElement(Database,{size:13})} DATA LABELS</div><div className="mt-2 flex flex-wrap gap-1.5"><Badge tone="green">LIVE DATA</Badge><Badge tone="amber">PROXY DATA</Badge><Badge tone="slate">SAMPLE DATA</Badge></div></div>
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] leading-relaxed text-amber-100"><b>Alert-only.</b> This terminal monitors and notifies. It never places trades.</div>
+              <div className="text-[10px] text-slate-600 mono">{engineStatus?.engine_version||'v1.0.0'} - {now.toLocaleTimeString('en-GB')}</div>
+            </div>
+          </aside>
+          <main data-od-id="main" className="flex-1 min-w-0 p-3 md:p-5 max-w-[1500px] mx-auto w-full">
+            <div className="lg:hidden flex gap-1.5 overflow-x-auto pb-3">{NAV.map(n=>{ const Icon=n.icon; return <button key={n.id} onClick={()=>setView(n.id)} className={`flex items-center gap-1.5 px-3 py-2 rounded-full border text-[12px] font-semibold whitespace-nowrap ${view===n.id?'bg-cyan-500 text-[#0A0E14] border-cyan-500':'border-[#1E293B] text-slate-300'}`}>{React.createElement(Icon,{size:14})}{n.label}</button>; })}</div>
+            <div className="flex flex-wrap items-end justify-between gap-2 mb-4">
+              <div><h1 className="text-[24px] md:text-[28px] font-extrabold tracking-tight leading-none">{titles[view]}</h1><p className="text-[12px] text-slate-400 mt-1.5">{symbol} - {market.name} - {tf} - {dataLabel} - {now.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})} {now.toLocaleTimeString('en-GB')}</p></div>
+              <div className="flex gap-2"><Badge tone={engineOnline?'green':'red'}>{engineOnline?'ENGINE ONLINE':'ENGINE OFFLINE'}</Badge><Badge tone="amber">PROXY DATA - NOT OLYMP TRADE PRICES</Badge></div>
+            </div>
+            {content}
+            <footer className="mt-6 pt-4 border-t border-[#1E293B] flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-slate-500"><span>OLYMP MONITOR - Alert-only monitoring terminal</span><span>Not affiliated with Olymp Trade.</span><span>Demo prices are not synchronized with any broker.</span><span>Engine API: {window.location.origin}/api/status</span></footer>
+          </main>
+        </div>
+        {toast&&<div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-white text-black text-[13px] font-semibold px-5 py-3 rounded-full shadow-2xl whitespace-nowrap max-w-[92vw] overflow-hidden text-ellipsis">{toast}</div>}
+      </div>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(React.createElement(App));
+</script>
+<script>
+(function(){var src=document.getElementById('app-src').textContent;var compiled=Babel.transform(src,{presets:[['react',{runtime:'classic'}]],filename:'app.jsx'}).code;var el=document.createElement('script');el.textContent=compiled;document.head.appendChild(el);})();
+</script>
+</body>
+</html>

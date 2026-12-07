@@ -1,0 +1,15 @@
+# Olymp Monitor — Python dependencies
+#
+# This project uses the Python standard library only.
+# No pip install is required to run the monitoring engine or API server.
+#
+# Python >= 3.9 required.
+#
+# Stdlib modules used: urllib, http.server, logging, json, threading,
+#   datetime, pathlib, subprocess, argparse, os, sys, time.
+#
+# Optional integrations (uncomment and pip install to enable):
+#   supabase>=2.0.0        # Supabase real-time publisher
+#   python-telegram-bot    # Alternative Telegram client (not currently used)
+
+# (intentionally empty — zero external dependencies)

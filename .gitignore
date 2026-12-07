@@ -1,0 +1,34 @@
+# ── Runtime files — never commit ─────────────────────────────────────────
+config.json
+.env
+state/
+logs/
+
+# ── Python ────────────────────────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+
+# ── Virtual environment ───────────────────────────────────────────────────
+venv/
+.venv/
+
+# ── Backup files from development ─────────────────────────────────────────
+*.bak
+terminal.html.bak*
+
+# ── Nested runtime folder (created by default state_dir / log_file paths) ─
+olymp-monitor/
+
+# ── macOS ─────────────────────────────────────────────────────────────────
+.DS_Store
+
+# ── Windows ───────────────────────────────────────────────────────────────
+Thumbs.db
+desktop.ini
+
+# ── IDE ───────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
