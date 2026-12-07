@@ -113,22 +113,77 @@ def send(token: str, chat_id: str, text: str, logger=None) -> bool:
 
 def format_alert(symbol: str, signal: str, candle_iso: str,
                  rsi: float | None, stoch: tuple | None,
-                 macd_vals: tuple | None, timeframe: str = "1m") -> str:
-    """Build a Telegram message string with proxy disclaimer."""
+                 macd_vals: tuple | None, timeframe: str = "1m",
+                 conditions_failed: list | None = None) -> str:
+    """Build an enhanced Telegram message: instrument, indicators, direction, explanation.
+
+    conditions_failed: list of (condition_name, reason) tuples from evaluate_conditions.
+    Credential values are NEVER written to logs or returned from any function.
+    """
+    label     = _signal_label(signal)
+    direction = _direction_from_signal(signal)
+    dir_str   = f"  →  {direction} direction" if direction else ""
+
+    rsi_interp = ""
+    if rsi is not None:
+        if rsi < 30:   rsi_interp = " — OVERSOLD"
+        elif rsi > 70: rsi_interp = " — OVERBOUGHT"
+        else:          rsi_interp = " — Neutral"
+
+    stoch_interp = ""
+    if stoch is not None:
+        k = stoch[0]
+        if k < 20:   stoch_interp = " — oversold zone"
+        elif k > 80: stoch_interp = " — overbought zone"
+        else:        stoch_interp = " — neutral zone"
+
+    macd_interp = ""
+    if macd_vals is not None:
+        macd_interp = " — bullish" if macd_vals[2] >= 0 else " — bearish"
+
     lines = [
-        PROXY_HEADER,
-        f"<b>{symbol}  {_signal_label(signal)}</b>",
-        f"Candle: {candle_iso} UTC ({timeframe}, completed)",
+        "⚠️  PROXY DATA — NOT OLYMP TRADE PRICES",
+        "",
+        f"\U0001f4ca  <b>{symbol}  [{timeframe}]</b>",
+        f"Signal:   <b>{label}{dir_str}</b>",
+        f"Candle:   {candle_iso} UTC  ({timeframe} · completed)",
+        "Source:   Yahoo Finance — free delayed proxy feed",
+        "",
+        "\U0001f4c8  Indicator values:",
     ]
     if rsi is not None:
-        lines.append(f"RSI = {rsi:.1f}")
+        lines.append(f"  RSI (14):    <b>{rsi:.1f}</b>{rsi_interp}")
+    else:
+        lines.append("  RSI (14):    n/a")
     if stoch is not None:
-        lines.append(f"Stoch %K = {stoch[0]:.1f}  %D = {stoch[1]:.1f}")
+        lines.append(f"  Stoch %K:   <b>{stoch[0]:.1f}</b>{stoch_interp}")
+        lines.append(f"  Stoch %D:   {stoch[1]:.1f}")
+    else:
+        lines.append("  Stoch %K/%D: n/a")
     if macd_vals is not None:
-        lines.append(f"MACD = {macd_vals[0]:.5f}  Signal = {macd_vals[1]:.5f}  "
-                     f"Hist = {macd_vals[2]:.5f}")
-    lines.append("")
-    lines.append(PROXY_FOOTER)
+        hist_sign = "+" if macd_vals[2] >= 0 else ""
+        lines.append(
+            f"  MACD hist:  <b>{hist_sign}{macd_vals[2]:.6f}</b>{macd_interp}")
+        lines.append(
+            f"  MACD line:  {macd_vals[0]:.6f}  |  Signal: {macd_vals[1]:.6f}")
+    else:
+        lines.append("  MACD:        n/a")
+    lines.extend([
+        "",
+        f"ℹ️  Condition: {_condition_explanation(signal)}",
+    ])
+    if conditions_failed:
+        lines.append("")
+        lines.append("\U0001f6ab  Conditions not met:")
+        for cname, reason in conditions_failed[:6]:  # cap at 6 to keep message compact
+            safe_name = cname.replace("custom_", "").replace("_", " ")
+            lines.append(f"  — {safe_name}: {reason}")
+    lines.extend([
+        "",
+        "⚠️  ALERT ONLY — no trade has been placed.",
+        "   Prices do NOT match Olymp Trade OTC prices.",
+        "   You make all trading decisions manually.",
+    ])
     return "\n".join(lines)
 
 
@@ -143,6 +198,59 @@ def _signal_label(signal: str) -> str:
         "confluence_bullish":    "CONFLUENCE BULLISH (all 3 agree)",
         "confluence_bearish":    "CONFLUENCE BEARISH (all 3 agree)",
     }.get(signal, signal.upper())
+
+
+def _direction_from_signal(signal: str) -> str | None:
+    """Return 'CALL', 'PUT', or None based on signal name.
+
+    CALL = potential upward movement (buy direction).
+    PUT  = potential downward movement (sell direction).
+    Returns None when direction cannot be inferred.
+    These are proxy-indicator signals only — not financial advice.
+    """
+    _CALL = {
+        'rsi_oversold', 'stoch_oversold_cross',
+        'macd_bullish_cross', 'confluence_bullish',
+    }
+    _PUT = {
+        'rsi_overbought', 'stoch_overbought_cross',
+        'macd_bearish_cross', 'confluence_bearish',
+    }
+    if signal in _CALL:
+        return 'CALL'
+    if signal in _PUT:
+        return 'PUT'
+    name = signal.lower()
+    if any(w in name for w in ('bullish', 'oversold', 'buy')):
+        return 'CALL'
+    if any(w in name for w in ('bearish', 'overbought', 'sell')):
+        return 'PUT'
+    return None
+
+
+def _condition_explanation(signal: str) -> str:
+    """Return a plain-English description of the condition that fired."""
+    _EXPLANATIONS = {
+        'rsi_oversold':
+            'RSI fell below oversold threshold (30)',
+        'rsi_overbought':
+            'RSI rose above overbought threshold (70)',
+        'stoch_oversold_cross':
+            'Stoch %K in oversold zone with upward momentum cross',
+        'stoch_overbought_cross':
+            'Stoch %K in overbought zone with downward momentum cross',
+        'macd_bullish_cross':
+            'MACD histogram crossed above zero (bearish to bullish)',
+        'macd_bearish_cross':
+            'MACD histogram crossed below zero (bullish to bearish)',
+        'confluence_bullish':
+            'All three agree: RSI oversold + Stoch oversold + MACD bullish',
+        'confluence_bearish':
+            'All three agree: RSI overbought + Stoch overbought + MACD bearish',
+    }
+    if signal in _EXPLANATIONS:
+        return _EXPLANATIONS[signal]
+    return signal.replace('custom_', '').replace('_', ' ').title() or signal
 
 
 # ---------------------------------------------------------------- duplicate prevention

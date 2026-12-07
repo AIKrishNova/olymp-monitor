@@ -222,25 +222,88 @@ def evaluate_signals(symbol: str, timeframe: str, candles: list,
         elif len(individual_bearish) == 3:
             fired.append(("confluence_bearish", candle_iso, rsi, stoch, macd))
 
+    # --- New indicators (EMA, SMA, Bollinger, ATR, Supertrend, Parabolic SAR) ---
+    icfg2     = cfg.get("indicators", {})
+    ema_cfg   = icfg2.get("ema",          {})
+    sma_cfg   = icfg2.get("sma",          {})
+    boll_cfg  = icfg2.get("bollinger",    {})
+    atr_cfg   = icfg2.get("atr",          {})
+    st_cfg    = icfg2.get("supertrend",   {})
+    psar_cfg  = icfg2.get("parabolic_sar",{})
+
+    ema_values: dict = {}
+    if ema_cfg.get("enabled", False):
+        for period in ema_cfg.get("periods", [9, 21, 50, 200]):
+            vals = ind.compute_ema(closes, period=period)
+            ema_values[period] = vals[idx]
+
+    sma_values: dict = {}
+    if sma_cfg.get("enabled", False):
+        for period in sma_cfg.get("periods", [20, 50, 200]):
+            vals = ind.compute_sma(closes, period=period)
+            sma_values[period] = vals[idx]
+
+    bollinger_val = None
+    if boll_cfg.get("enabled", False):
+        boll_series = ind.compute_bollinger(
+            closes,
+            period=boll_cfg.get("period", 20),
+            std_devs=boll_cfg.get("std_devs", 2.0))
+        bollinger_val = boll_series[idx]
+
+    atr_val = None
+    if atr_cfg.get("enabled", False):
+        atr_series = ind.compute_atr(highs, lows, closes,
+                                     period=atr_cfg.get("period", 14))
+        atr_val = atr_series[idx]
+
+    supertrend_val = None
+    if st_cfg.get("enabled", False):
+        st_series = ind.compute_supertrend(
+            highs, lows, closes,
+            atr_period=st_cfg.get("atr_period", 10),
+            multiplier=st_cfg.get("multiplier", 3.0))
+        supertrend_val = st_series[idx]
+
+    psar_val = None
+    if psar_cfg.get("enabled", False):
+        psar_series = ind.compute_parabolic_sar(
+            highs, lows,
+            step=psar_cfg.get("step", 0.02),
+            max_step=psar_cfg.get("max_step", 0.2))
+        psar_val = psar_series[idx]
+
+    close_val     = closes[idx]
+    prev_close_val = closes[idx - 1] if idx > 0 else None
+
     # --- User-configurable conditions ---
+    conditions_failed: list = []
     if _AC_AVAILABLE:
-        conditions = _ac.load_conditions(cfg)
-        condition_results = _ac.evaluate_conditions(
-            conditions, symbol, timeframe,
-            rsi, stoch, macd, prev_macd, prev_stoch)
+        conditions_list = _ac.load_conditions(cfg)
+        condition_results, conditions_failed = _ac.evaluate_conditions(
+            conditions_list, symbol, timeframe,
+            rsi, stoch, macd, prev_macd, prev_stoch,
+            ema_values=ema_values or None,
+            sma_values=sma_values or None,
+            bollinger=bollinger_val,
+            atr=atr_val,
+            supertrend=supertrend_val,
+            psar=psar_val,
+            close=close_val,
+            prev_close=prev_close_val,
+        )
         for cr in condition_results:
-            # Map ConditionResult to same tuple format for dedup/telegram
             sig_name = f"custom_{cr.condition_name}"
             fired.append((sig_name, candle_iso, cr.rsi, cr.stoch, cr.macd))
 
     rsi_str   = f"{rsi:.1f}" if rsi is not None else "n/a"
     stoch_str = f"{stoch[0]:.1f}/{stoch[1]:.1f}" if stoch else "n/a"
     macd_str  = f"{macd[0]:.5f}" if macd else "n/a"
-    logger.info("%s [%s] pass: RSI=%s Stoch=%s MACD=%s signals=%d  [%s]",
+    logger.info("%s [%s] pass: RSI=%s Stoch=%s MACD=%s signals=%d failed_conditions=%d  [%s]",
                 symbol, timeframe, rsi_str, stoch_str, macd_str,
-                len(fired), PROXY_NOTICE)
+                len(fired), len(conditions_failed), PROXY_NOTICE)
 
-    return fired
+    return fired, conditions_failed
 
 
 # ---------------------------------------------------------------- one-pass logic
@@ -289,7 +352,8 @@ def run_pass(symbol: str, cfg: dict, token: str, chat_id: str,
             _update_api_state(api_state, symbol, timeframe, candles, [], cfg)
         return 0
 
-    signals = evaluate_signals(symbol, timeframe, candles, cfg, logger)
+    signals, conditions_failed = evaluate_signals(
+        symbol, timeframe, candles, cfg, logger)
 
     # Update API state with latest indicators
     if api_state is not None:
@@ -298,33 +362,42 @@ def run_pass(symbol: str, cfg: dict, token: str, chat_id: str,
     sent = 0
     for sig_name, candle_iso, rsi, stoch, macd in signals:
         condition_true = True
+        sig_cooldown = cooldown
         # For custom conditions, use the condition's own cooldown if available
         if _AC_AVAILABLE and sig_name.startswith("custom_"):
-            conditions = _ac.load_conditions(cfg)
+            custom_conditions = _ac.load_conditions(cfg)
             cond_name = sig_name[len("custom_"):]
-            matching = [c for c in conditions if c.name == cond_name]
+            matching = [c for c in custom_conditions if c.name == cond_name]
             if matching:
-                cooldown = matching[0].cooldown_seconds
+                sig_cooldown = matching[0].cooldown_seconds
 
         if tg.should_fire(state_dir, symbol, sig_name, candle_iso,
-                          condition_true, cooldown, rearm):
+                          condition_true, sig_cooldown, rearm):
             msg = tg.format_alert(symbol, sig_name, candle_iso, rsi, stoch, macd,
-                                  timeframe=timeframe)
+                                  timeframe=timeframe,
+                                  conditions_failed=conditions_failed)
             ok = tg.send(token, chat_id, msg, logger=logger)
             if ok:
-                tg.mark_fired(state_dir, symbol, sig_name, candle_iso, cooldown)
+                tg.mark_fired(state_dir, symbol, sig_name, candle_iso, sig_cooldown)
                 sent += 1
             else:
                 logger.error("%s [%s]: failed to send alert for %s",
                              symbol, timeframe, sig_name)
 
-    # Mark signals that are NOT active
+    # Mark signals that are NOT active (clear rearm state so they can re-fire)
+    # Bug fix: include custom condition names so rearm_on_clear works for them too
     all_signal_names = [
         "rsi_oversold", "rsi_overbought",
         "stoch_oversold_cross", "stoch_overbought_cross",
         "macd_bullish_cross", "macd_bearish_cross",
         "confluence_bullish", "confluence_bearish",
     ]
+    if _AC_AVAILABLE:
+        all_signal_names += [
+            f"custom_{c.name}"
+            for c in _ac.load_conditions(cfg)
+            if c.instrument == symbol and c.timeframe == timeframe
+        ]
     fired_names = {s[0] for s in signals}
     latest_candle_iso = _candle_iso(candles[-1]["t"]) if candles else ""
     for sig_name in all_signal_names:
